@@ -96,7 +96,7 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [], pri
       onSkipEmptyItem?.()
       return
     }
-    const product = productRecords.find((entry) => entry.id === selectedProduct?.id) || (!selectedProduct && productRecords.find((entry) => exactProductMatch(entry, name)))
+    const product = pricingMode === 'total' ? null : productRecords.find((entry) => entry.id === selectedProduct?.id) || (!selectedProduct && productRecords.find((entry) => exactProductMatch(entry, name)))
     if (selectedProduct && !product) return
     const finalQuantity = saleQuantity(quantity)
     const finalPrice = pricingMode === 'total'
@@ -105,8 +105,9 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [], pri
     onAddItem({
       productId: product?.id,
       configuredSalePrice: product ? Number(isTan(product) ? tanSaleRate(product) : product.salePrice) : undefined,
-      code: product?.code || product?.articleNumber || product?.itemCode || bulkName,
+      code: product ? (product.code || product.articleNumber || product.itemCode || bulkName) : '',
       name: product ? (product.name || product.productName || articleLabel(product)) : bulkName,
+      bulkItem: !product && pricingMode === 'total',
       articleNumber: product?.articleNumber || product?.article || product?.itemCode || product?.code || '',
       productName: product?.productName || product?.name || bulkName,
       productType: product && isTan(product) ? 'tan' : 'suit',

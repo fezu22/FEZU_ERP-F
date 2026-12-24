@@ -3,6 +3,8 @@ export const toPaymentNumber = (value) => {
   return Number.isFinite(number) && number > 0 ? number : 0
 }
 
+const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100
+
 export function calculatePaymentSummary(totalBill, payment = {}) {
   const cash = toPaymentNumber(payment.cash)
   const bank = toPaymentNumber(payment.bankTransfer ?? payment.bank)
@@ -12,7 +14,7 @@ export function calculatePaymentSummary(totalBill, payment = {}) {
   const pendingCheque = cheque
   // A received cheque remains pending until it clears, so it does not reduce
   // the customer's khata balance yet.
-  const uncoveredBalance = Math.max(0, totalBill - cashAndBankReceived)
-  const excessPayment = Math.max(0, totalReceived - totalBill)
+  const uncoveredBalance = roundMoney(Math.max(0, totalBill - cashAndBankReceived))
+  const excessPayment = roundMoney(Math.max(0, totalReceived - totalBill))
   return { cash, bank, cheque, totalReceived, cashAndBankReceived, pendingCheque, uncoveredBalance, excessPayment }
 }
