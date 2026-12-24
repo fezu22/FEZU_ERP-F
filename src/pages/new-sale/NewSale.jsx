@@ -7,6 +7,7 @@ import CurrentCart from '../../components/CurrentCart/CurrentCart.jsx'
 import AddItem from '../../components/AddItem/AddItem.jsx'
 import Payment from '../../components/Payment/Payment.jsx'
 import { calculatePaymentSummary } from '../../data/paymentCalculations.js'
+import { bulkAmount, updateBulkItem } from '../../data/bulkItem.js'
 import { markBulkSuits, prepareSaleDraft } from '../../data/saleDraft.js'
 import { sellableProducts } from '../../data/sellableStock.js'
 
@@ -57,6 +58,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
   const sectionEnterRef = useRef(null)
   const saleRootRef = useRef(null)
   const draftTimerRef = useRef(null)
+  const filledCustomerRef = useRef(draft && !initialDraft ? selectedCustomerId : null)
 
   useEffect(() => {
     if (editingBillId || !draftKey) return
@@ -202,11 +204,15 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
   useEffect(() => {
     const customer = customers.find((entry) => entry.id === selectedCustomerId)
     if (initialDraft) {
+      filledCustomerRef.current = selectedCustomerId
       setCustomerName(initialDraft.walkInCustomerDetails?.name ?? initialDraft.customerDetails?.name ?? initialDraft.customer ?? customer?.name ?? '')
       setPhone(initialDraft.customerPhone ?? customer?.phone ?? customer?.mobile ?? customer?.mobileNumber ?? customer?.phoneNumber ?? customer?.customerPhone ?? customer?.contact ?? '')
       setAddress(initialDraft.customerAddress ?? customer?.address ?? customer?.addressLine ?? customer?.customerAddress ?? customer?.location ?? customer?.city ?? '')
       return
     }
+    // Customers are reloaded in the background, so only a newly chosen customer may refill these fields.
+    if (filledCustomerRef.current === selectedCustomerId || (selectedCustomerId && selectedCustomerId !== 'walk-in' && !customer)) return
+    filledCustomerRef.current = selectedCustomerId
     if (customer) setCustomerName(customer.name || '')
     else if (selectedCustomerId !== 'walk-in') setCustomerName('')
     setPhone(customer?.phone ?? customer?.mobile ?? customer?.mobileNumber ?? customer?.phoneNumber ?? customer?.customerPhone ?? customer?.contact ?? '')
@@ -277,6 +283,15 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     onDraftChange?.(draftKey, false)
   }
 
+  const finishBill = () => {
+    clearSale()
+    setPaidInvoiceNumber('')
+    setCustomerName('')
+    setPhone('')
+    setAddress('')
+    onCustomerChange('walk-in')
+  }
+
   const changePayment = (method, value) => {
     const sanitizedValue = value !== '' && Number(value) < 0 ? '0' : value
     setPayments((currentPayments) => ({ ...currentPayments, [method]: sanitizedValue }))
@@ -325,7 +340,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
 
       if (sameItem) {
         return currentItems.map((currentItem) => currentItem.id === sameItem.id
-          ? { ...currentItem, quantity: Number(currentItem.quantity || 0) + Number(item.quantity || 1) }
+          ? { ...currentItem, quantity: Number(currentItem.quantity || 0) + Number(item.quantity || 1), ...(item.bulkItem ? { amount: Number(bulkAmount(currentItem)) + Number(bulkAmount(item)) } : {}) }
           : currentItem)
       }
 
@@ -335,7 +350,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
   }
 
   const updateItem = (id, field, value) => {
-    setItems((currentItems) => currentItems.map((item) => item.id !== id ? item : {
+    setItems((currentItems) => currentItems.map((item) => item.id !== id ? item : item.bulkItem ? updateBulkItem(item, field, value) : {
       ...item,
       [field]: value === '' ? '' : field === 'quantity' ? Math.max(1, item.productType === 'tan' ? Math.min(Number(item.availableQuantity || 0), Math.floor(Number(value) || 1)) : Number(value) || 1) : Math.max(0, Number(value) || 0),
     }))
@@ -426,7 +441,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       const walkInCustomerDetails = isWalkIn ? { name: savedCustomerName, phone: phone.trim(), address: address.trim() } : null
       const saved = await onSaveBill({ ...bill, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), customerId: isWalkIn ? null : selectedCustomerId, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: phone, customerAddress: address })
       if (!saved) return
-      clearSale()
+      finishBill()
     } catch (error) {
       setSaleMessage(error.message || 'Could not save this sale.')
     } finally {
@@ -443,7 +458,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       const held = await onHoldBill({ items, discount: normalizedDiscount, total, payments, chequeDetails, cheques, bankDetails, paymentMethod, refundType, customerId: selectedCustomerId, kind })
       if (!held) return
       setSaleMessage('Bill held.')
-      clearSale()
+      finishBill()
     } catch (error) {
       setSaleMessage(error.message || 'Could not hold this bill.')
     } finally {

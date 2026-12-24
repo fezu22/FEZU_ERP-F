@@ -1,6 +1,7 @@
 import { ChevronDown, Eye, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import OldItemReturn from './OldItemReturn.jsx'
+import { bulkAmount } from '../../data/bulkItem.js'
 import { cartNeededByProduct } from '../../data/cartStock.js'
 import { cartCost, costIncomplete, lineCost } from './costView.js'
 
@@ -145,14 +146,14 @@ export default function CurrentCart({ items, discount, discountInput, onDiscount
                 </label>
 
                 <label className="flex items-center gap-1.5 text-xs text-[#78716c] font-semibold">
-                  {item.productType === 'tan' ? 'Per meter (Rs.)' : 'Rate'}
+                  {item.productType === 'tan' ? 'Per meter (Rs.)' : item.bulkItem ? 'Total (Rs.)' : 'Rate'}
                   <input
                     type="number"
                     min="0"
                     className="w-20 h-8 px-1.5 text-center rounded-lg border border-[#e7e5e4] text-sm text-[#1c1917] font-medium focus:outline-none focus:border-[#ea580c]"
-                    value={item.price === 0 || item.price === '0' ? '' : item.price}
+                    value={(item.bulkItem ? bulkAmount(item) : item.price) || ''}
                     placeholder="0"
-                    onChange={(event) => onUpdateItem(item.id, 'price', event.target.value)}
+                    onChange={(event) => onUpdateItem(item.id, item.bulkItem ? 'amount' : 'price', event.target.value)}
                   />
                 </label>
 

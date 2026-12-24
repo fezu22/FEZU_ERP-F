@@ -116,6 +116,7 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [], pri
       availableQuantity: product ? availableSellableQuantity(product) : undefined,
       quantity: finalQuantity,
       price: finalPrice,
+      amount: pricingMode === 'total' ? Number(totalAmount || 0) : undefined,
     })
     setName('')
     setQuantity(initialSaleQuantity)
@@ -325,9 +326,6 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [], pri
               if (effectivePrice > cost) return <span className="text-xs font-medium text-green-600">Profit: price is above cost (Rs. {Math.round(cost).toLocaleString()})</span>
               return <span className="text-xs font-medium text-[#78716c]">At cost (Rs. {Math.round(cost).toLocaleString()})</span>
             })()}
-            {pricingMode === 'total' && !(selectedProduct && isTan(selectedProduct)) && Number(quantity) > 0 && Number(totalAmount) > 0 && (
-              <span className="text-xs text-[#78716c]">≈ Rs. {Math.round(Number(totalAmount) / Number(quantity)).toLocaleString()} / suit</span>
-            )}
           </label>
 
           <button
