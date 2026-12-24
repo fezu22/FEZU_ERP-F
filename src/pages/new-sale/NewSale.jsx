@@ -7,7 +7,7 @@ import CurrentCart from '../../components/CurrentCart/CurrentCart.jsx'
 import AddItem from '../../components/AddItem/AddItem.jsx'
 import Payment from '../../components/Payment/Payment.jsx'
 import { calculatePaymentSummary } from '../../data/paymentCalculations.js'
-import { prepareSaleDraft } from '../../data/saleDraft.js'
+import { markBulkSuits, prepareSaleDraft } from '../../data/saleDraft.js'
 import { sellableProducts } from '../../data/sellableStock.js'
 
 const paymentMethodForDraft = (draft) => {
@@ -18,7 +18,7 @@ const newSaleCheque = (values = {}) => ({ id: values.id || `sale-cheque-${Date.n
 
 const loadSavedDraft = (draftKey) => {
   if (!draftKey) return null
-  try { return JSON.parse(localStorage.getItem(`katasys-draft-${draftKey}`)) } catch { return null }
+  try { return markBulkSuits(JSON.parse(localStorage.getItem(`katasys-draft-${draftKey}`))) } catch { return null }
 }
 
 export default function NewSale({ customers, suppliers = [], products = [], bills = [], returns = [], selectedCustomerId, onCustomerChange, onNewCustomer, onSaveBill, onHoldBill, initialDraft, onDraftLoaded, businessDate, editingBillId, canSeeCost = false, draftKey, onDraftChange }) {
@@ -315,6 +315,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     setItems((currentItems) => {
       const sameItem = currentItems.find((currentItem) => {
         if (currentItem.isReturn || currentItem.returnQuantity) return false
+        if (Boolean(currentItem.bulkItem) !== Boolean(item.bulkItem)) return false
         if (item.productId != null && currentItem.productId != null) {
           return currentItem.productId === item.productId
         }
