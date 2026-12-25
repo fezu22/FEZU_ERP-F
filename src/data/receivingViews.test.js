@@ -232,6 +232,17 @@ test('receipt prints the saved article name instead of the product brand name', 
   assert.ok(!html.includes('Brand Name'))
 })
 
+test('receipt has no rate column and keeps tan details', () => {
+  const html = render(BillReceipt, { bill: { number: 'INV-003', items: [
+    { name: 'Suits', quantity: 7, price: 7500 / 7, lineTotal: 7500 },
+    { name: 'Wool', productType: 'tan', quantity: 2, metersPerTan: 20, price: 137, lineTotal: 5480, tanType: 'Winter', batchNumber: 'B-9' },
+  ], total: 12980, paid: 12980 } })
+  assert.ok(!/rate/i.test(html.replace(/<style>[\s\S]*?<\/style>/g, '')))
+  for (const hidden of ['1,071', '137']) assert.ok(!html.includes(hidden), hidden)
+  for (const expected of ['7,500', '5,480', 'Winter · B-9', '20 m / Tan']) assert.ok(html.includes(expected), expected)
+  for (const row of html.match(/<tr[\s\S]*?<\/tr>/g)) assert.equal(row.match(/<t[hd][ >]/g).length, 4)
+})
+
 test('reopened invoice renders separately persisted cheque details after a workspace reload', async () => {
   const { receiptBill } = await import('./receiptBill.js')
   const saved = JSON.parse(JSON.stringify({ id: 'sale-67', number: 'INV-0067', total: 500, due: 470, payments: { cash: 10, bank: 20, cheque: 19.8 }, items: [{ name: 'Article', quantity: 10, price: 50 }] }))

@@ -94,10 +94,9 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         .invoice-table th,.invoice-table td { border:1px solid #666; height:25px; padding:3px 6px; box-sizing:border-box; }
         .invoice-table th { font-size:10px; font-weight:700; text-align:left; border-top:2px solid #111; }
         .invoice-table .sr { width:7%; text-align:center; }
-        .invoice-table .item { width:57%; }
-        .invoice-table .qty { width:10%; text-align:right; }
-        .invoice-table .rate { width:12%; text-align:right; }
-        .invoice-table .amount { width:14%; text-align:right; }
+        .invoice-table .item { width:62%; }
+        .invoice-table .qty { width:13%; text-align:right; }
+        .invoice-table .amount { width:18%; text-align:right; }
         .invoice-table .subtotal-row td { height:30px; font-weight:700; border-bottom:2px solid #111; }
         .summary { display:grid; grid-template-columns:1fr 1.05fr; gap:12px; margin-top:10px; font-size:12px; }
         .summary-row { display:flex; justify-content:space-between; align-items:center; min-height:29px; border-bottom:1px solid #aaa; gap:12px; font-weight:500; }
@@ -195,20 +194,19 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         <div className="items-wrap">
           <table className="invoice-table">
             <thead>
-              <tr><th className="sr">SR</th><th className="item">ITEM NAME</th><th className="qty">QTY</th><th className="rate">RATE</th><th className="amount">AMOUNT</th></tr>
+              <tr><th className="sr">SR</th><th className="item">ITEM NAME</th><th className="qty">QTY</th><th className="amount">AMOUNT</th></tr>
             </thead>
             <tbody>
               {rows.map((item, index) => (
                 <tr key={item.id || index}>
                   <td className="sr">{index + 1}</td>
-                  <td className="item">{articleFor(item)}{(item.shade || item.colour || item.color || item.variant || item.description) ? ` ${item.shade || item.colour || item.color || item.variant || item.description}` : ''}</td>
+                  <td className="item">{articleFor(item)}{(item.shade || item.colour || item.color || item.variant || item.description) ? ` ${item.shade || item.colour || item.color || item.variant || item.description}` : ''}{item.productType === 'tan' ? <small className="block">{item.tanType} · {item.batchNumber}</small> : null}</td>
                   <td className="qty">{Math.abs(num(item.quantity))}{item.productType === 'tan' ? ' Tan' : ''}{item.productType === 'tan' ? <small className="block">{item.metersPerTan} m / Tan</small> : null}</td>
-                  <td className="rate">{item.productType === 'tan' ? `${plainMoney(Math.abs(item.price ?? item.unitPrice))} / m` : plainMoney(Math.abs(item.price ?? item.unitPrice))}{item.productType === 'tan' ? <small className="block">{item.tanType} · {item.batchNumber}</small> : null}</td>
                   <td className="amount">{plainMoney(item.lineTotal ?? num(item.quantity) * num(item.price ?? item.unitPrice) * (item.productType === 'tan' ? num(item.metersPerTan) : 1))}</td>
                 </tr>
               ))}
-              {Array.from({ length: emptyRows }).map((_, index) => <tr key={`empty-${index}`}><td className="sr">&nbsp;</td><td/><td/><td/><td/></tr>)}
-              <tr className="subtotal-row"><td></td><td>SUB TOTAL</td><td className="qty">{totalQty}</td><td></td><td className="amount">{plainMoney(subtotal)}</td></tr>
+              {Array.from({ length: emptyRows }).map((_, index) => <tr key={`empty-${index}`}><td className="sr">&nbsp;</td><td/><td/><td/></tr>)}
+              <tr className="subtotal-row"><td></td><td>SUB TOTAL</td><td className="qty">{totalQty}</td><td className="amount">{plainMoney(subtotal)}</td></tr>
             </tbody>
           </table>
         </div>
