@@ -13,8 +13,8 @@ export function reportCards(database, today, monthStart) {
     {
       key: 'suits', label: 'Suits sold', labelUr: '\u0633\u0648\u0679 \u0641\u0631\u0648\u062e\u062a', tone: 'green',
       day: `${day.totalSuits.toLocaleString()} suits`, month: `${month.totalSuits.toLocaleString()} suits`,
-      dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'} · ${money(day.netSales)}`,
-      monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'} · ${money(month.netSales)}`,
+      dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'} · ${money(day.netSales)}${day.returnedSuits ? ` · ${day.returnedSuits.toLocaleString()} returned` : ''}`,
+      monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'} · ${money(month.netSales)}${month.returnedSuits ? ` · ${month.returnedSuits.toLocaleString()} returned` : ''}`,
     },
     {
       key: 'sales', label: 'Sales', labelUr: '\u0641\u0631\u0648\u062e\u062a', tone: 'green',

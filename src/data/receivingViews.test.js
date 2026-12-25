@@ -243,6 +243,15 @@ test('receipt has no rate column and keeps tan details', () => {
   for (const row of html.match(/<tr[\s\S]*?<\/tr>/g)) assert.equal(row.match(/<t[hd][ >]/g).length, 4)
 })
 
+test('receipt takes returned suits off below the sale total', () => {
+  const html = render(BillReceipt, { bill: { number: 'INV-004', subtotal: 7500, discount: 500, returnTotal: 1000, total: 6000, paid: 6000, items: [
+    { name: 'Suits', bulkItem: true, quantity: 10, price: 750, lineTotal: 7500 },
+    { name: 'Return · Suits', bulkItem: true, isReturn: true, quantity: 3, price: -1000 / 3, lineTotal: -1000 },
+  ] } })
+  for (const expected of ['Total Suit</span><strong>10<', 'Return Suit</span><strong>−3<', 'Gross Total</span><strong>Rs. 7,500<', 'Return</span><strong>−Rs. 1,000<', 'Bill Total</span><strong>Rs. 6,000<']) assert.ok(html.includes(expected), expected)
+  assert.ok(html.indexOf('SUB TOTAL') < html.indexOf('Return · Suits'))
+})
+
 test('reopened invoice renders separately persisted cheque details after a workspace reload', async () => {
   const { receiptBill } = await import('./receiptBill.js')
   const saved = JSON.parse(JSON.stringify({ id: 'sale-67', number: 'INV-0067', total: 500, due: 470, payments: { cash: 10, bank: 20, cheque: 19.8 }, items: [{ name: 'Article', quantity: 10, price: 50 }] }))

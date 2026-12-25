@@ -27,7 +27,10 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
     const parts = String(value).slice(0, 10).split('-')
     return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : value
   }
-  const subtotal = bill.subtotal ?? bill.items?.reduce((sum, item) => sum + num(item.lineTotal ?? num(item.quantity) * num(item.price) * (item.productType === 'tan' ? num(item.metersPerTan) : 1)), 0) ?? bill.total ?? 0
+  const isReturnRow = (item) => Boolean(item.isReturn || item.returnQuantity)
+  const soldItems = (bill.items || []).filter((item) => !isReturnRow(item))
+  const returnRows = (bill.items || []).filter(isReturnRow)
+  const subtotal = bill.subtotal ?? (bill.items && soldItems.reduce((sum, item) => sum + num(item.lineTotal ?? num(item.quantity) * num(item.price) * (item.productType === 'tan' ? num(item.metersPerTan) : 1)), 0)) ?? bill.total ?? 0
   const discount = num(bill.discount)
   const total = num(bill.total ?? (subtotal - discount))
   const cash = num(bill.payments?.cash ?? bill.paid)
@@ -41,8 +44,11 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
   const due = num(bill.due ?? Math.max(0, total - paid))
   const previousBalance = num(bill.previousBalance ?? bill.customerPreviousBalance ?? bill.openingBalance)
   const remaining = num(bill.totalRemaining ?? bill.remainingBalance ?? (previousBalance + due))
-  const totalQty = (bill.items || []).reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
-  const rows = bill.items?.length ? bill.items : [{ name: `${bill.customer || 'Customer'} purchase`, quantity: 1, price: total }]
+  const returnQty = returnRows.reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
+  const returnAmount = (item) => Math.abs(num(item.lineTotal ?? num(item.quantity) * num(item.price ?? item.unitPrice) * (item.productType === 'tan' ? num(item.metersPerTan) : 1)))
+  const returnTotal = num(bill.returnTotal) || returnRows.reduce((sum, item) => sum + returnAmount(item), 0)
+  const totalQty = soldItems.reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
+  const rows = bill.items?.length ? soldItems : [{ name: `${bill.customer || 'Customer'} purchase`, quantity: 1, price: total }]
   const articleFor = (item) => {
     const product = products.find((entry) => entry.id === item.productId)
     const isSku = (v) => /^sku-/i.test(v)
@@ -207,6 +213,9 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
               ))}
               {Array.from({ length: emptyRows }).map((_, index) => <tr key={`empty-${index}`}><td className="sr">&nbsp;</td><td/><td/><td/></tr>)}
               <tr className="subtotal-row"><td></td><td>SUB TOTAL</td><td className="qty">{totalQty}</td><td className="amount">{plainMoney(subtotal)}</td></tr>
+              {returnRows.map((item, index) => (
+                <tr key={item.id || item.lineId || `return-${index}`}><td></td><td>{item.name}</td><td className="qty">−{Math.abs(num(item.quantity))}</td><td className="amount">−{plainMoney(returnAmount(item))}</td></tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -214,11 +223,16 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         <section className="summary">
           <div>
             <div className="summary-row"><span>Total Suit</span><strong>{totalQty}</strong></div>
+            {returnRows.length > 0 && <div className="summary-row"><span>Return Suit</span><strong>−{returnQty}</strong></div>}
             {paymentRows.length ? paymentRows.map(([method, amount]) => <div className="summary-row" key={method}><span>{method}</span><strong>Rs. {plainMoney(amount)}</strong></div>) : <div className="summary-row"><span>Paid</span><strong>Rs. {plainMoney(paid)}</strong></div>}
           </div>
           <div>
-            <div className="summary-row"><span>Gross Total</span><strong>Rs. {plainMoney(total)}</strong></div>
+            <div className="summary-row"><span>Gross Total</span><strong>Rs. {plainMoney(returnRows.length ? subtotal : total)}</strong></div>
             <div className="summary-row"><span>Discount</span><strong>Rs. {plainMoney(discount)}</strong></div>
+            {returnRows.length > 0 && <>
+              <div className="summary-row"><span>Return</span><strong>−Rs. {plainMoney(returnTotal)}</strong></div>
+              <div className="summary-row"><span>Bill Total</span><strong>Rs. {plainMoney(total)}</strong></div>
+            </>}
             <div className="summary-row"><span>Previous Balance</span><strong>Rs. {plainMoney(previousBalance)}</strong></div>
             <div className="remaining"><span>Total Remaining</span><span>Rs. {plainMoney(remaining)}</span></div>
           </div>

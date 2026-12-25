@@ -1,5 +1,6 @@
 import { ChevronDown, Eye, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import BulkReturnForm from './BulkReturnForm.jsx'
 import OldItemReturn from './OldItemReturn.jsx'
 import { bulkAmount } from '../../data/bulkItem.js'
 import { cartNeededByProduct } from '../../data/cartStock.js'
@@ -185,12 +186,13 @@ export default function CurrentCart({ items, discount, discountInput, onDiscount
       {<section className="mt-4 p-4 rounded-xl bg-[#f8faf4] border border-[#e7e5e4]" aria-labelledby="return-customer-heading">
         <div className="flex items-center justify-between gap-3 mb-2">
           <h3 id="return-customer-heading" className="text-[#1c1917] text-sm sm:text-base font-semibold leading-snug">
-            Return item from this customer
+            {pricingMode === 'total' ? 'Return suits (total)' : 'Return item from this customer'}
           </h3>
           <span className="px-2.5 py-0.5 rounded-md bg-[#ffedd5] text-[#9a3412] text-xs font-semibold whitespace-nowrap">
             {returnItems.length} {returnItems.length === 1 ? 'return' : 'returns'}
           </span>
         </div>
+        {pricingMode === 'total' ? <BulkReturnForm onAdd={(item) => { onAddOldReturn(item); onReturnAdded?.() }} disabled={saving} /> : <>
         <p className="text-xs text-[#7b746f] mb-3">
           Select an item from the customer’s previous sale to add it to this return or exchange.
         </p>
@@ -272,6 +274,7 @@ export default function CurrentCart({ items, discount, discountInput, onDiscount
             {returnError}
           </p>
         )}
+        </>}
       </section>}
 
       {returnItems.length > 0 && (
@@ -281,7 +284,7 @@ export default function CurrentCart({ items, discount, discountInput, onDiscount
               <div>
                 <strong className="block font-semibold">{item.returnCode || item.name}</strong>
                 <small className="text-[#78716c]">
-                  {item.quantity} {item.quantity === 1 ? 'item' : 'items'} · {item.returnLabel || (item.returnCondition === 'sellable' ? 'Return' : item.returnCondition === 'damaged' ? 'Defective' : 'Replace')}
+                  {item.quantity} {item.bulkItem ? 'suits' : item.quantity === 1 ? 'item' : 'items'} · {item.returnLabel || (item.returnCondition === 'sellable' ? 'Return' : item.returnCondition === 'damaged' ? 'Defective' : 'Replace')}
                 </small>
               </div>
               <div className="flex items-center gap-3">

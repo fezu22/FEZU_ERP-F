@@ -78,7 +78,8 @@ export function periodFigures(database = {}, from = '', to = '') {
 
   return {
     billCount: sales.length,
-    totalSuits: sales.reduce((sum, sale) => sum + (sale.items || []).reduce((s, item) => s + Number(item.quantity || 0), 0), 0),
+    totalSuits: sales.reduce((sum, sale) => sum + (sale.items || []).filter((item) => !item.isReturn).reduce((s, item) => s + Number(item.quantity || 0), 0), 0),
+    returnedSuits: returns.reduce((sum, entry) => sum + amount(entry.quantity), 0),
     netSales: totals.netSales,
     grossProfit: totals.estimatedGrossProfit,
     costOfGoods: totals.costOfGoods,

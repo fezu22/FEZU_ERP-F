@@ -410,6 +410,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     if (stockProblems.length) { setSaleMessage(cartStockProblemMessage(stockProblems)); return }
     const invalidChequeDate = ['#sale-cheque-date', '#sale-cheque-due-date'].map((selector) => saleRootRef.current?.querySelector(selector)).find((field) => field && !field.validity.valid)
     if (invalidChequeDate) { invalidChequeDate.reportValidity(); setSaleMessage('Enter cheque dates as a real day/month/year date.'); return }
+    if (returnTotal > saleSubtotal - normalizedDiscount + 0.005) { setSaleMessage('The return is more than this bill, so it cannot be saved. Lower the return amount.'); return }
     const paymentSummary = calculatePaymentSummary(bill.total, payments)
     if (paymentSummary.excessPayment > 0) {
       setSaleMessage(`Payment exceeds bill total by Rs. ${Math.round(paymentSummary.excessPayment).toLocaleString()}.`)

@@ -459,9 +459,6 @@ export default function NewDeliveryModal({
   tanTypes = [],
   onAddTanType,
 }) {
-  const [stockMode, setStockMode] = useState(initialPurchase ? 'detailed' : 'simple');
-  const [simpleSuits, setSimpleSuits] = useState('');
-  const [simpleTotalPrice, setSimpleTotalPrice] = useState('');
   const [editSnapshot] = useState(() => ({ expectedPurchaseToken: purchaseEditToken(initialPurchase), expectedProductTokens: Object.fromEntries((initialPurchase?.items || []).map((item) => [item.productId, productEditToken(products.find((product) => product.id === item.productId))])) }));
   const [supplier, setSupplier] = useState(initialPurchase?.supplierId || "");
   const [arrivalDate, setArrivalDate] = useState(initialPurchase?.date || today());
@@ -656,54 +653,6 @@ export default function NewDeliveryModal({
     if (savingRef.current) return;
     const nextErrors = {};
 
-    if (stockMode === 'simple' && !initialPurchase) {
-      const suitCount = Number(simpleSuits);
-      const totalPrice = Number(simpleTotalPrice);
-      if (!Number.isInteger(suitCount) || suitCount <= 0) nextErrors.simpleSuits = 'Enter a valid number of suits.';
-      if (!Number.isFinite(totalPrice) || totalPrice <= 0) nextErrors.simpleTotalPrice = 'Enter a valid total price.';
-      if (!arrivalDate) nextErrors.arrivalDate = 'Choose an arrival date.';
-      setErrors(nextErrors);
-      if (Object.keys(nextErrors).length) return;
-      savingRef.current = true;
-      setSaving(true);
-      try {
-        const costPerSuit = totalPrice / suitCount;
-        const simpleItem = {
-          id: `${Date.now()}-${Math.random()}`,
-          productName: 'Suits',
-          brandName: '',
-          articleNumber: '',
-          quantity: suitCount,
-          unitCost: costPerSuit,
-          salePrice: 0,
-          season: 'Summer',
-          productType: 'suit',
-          batchNumber: supplier ? batchNumber : `QUICK-${arrivalDate}`,
-          padNumber: '',
-        };
-        const payload = {
-          supplierId: supplier || undefined,
-          date: arrivalDate,
-          arrivalDate,
-          padNumber: '',
-          items: [{ ...simpleItem, lineId: undefined }],
-          payments: { cash: 0, bank: 0, cheque: 0 },
-          bankDetails: null,
-          cheques: undefined,
-          chequeDetails: null,
-          createdAt: new Date().toISOString(),
-          idempotencyKey: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        };
-        await onSave(payload);
-      } catch (error) {
-        setErrors({ save: error.message || 'Could not save delivery.' });
-      } finally {
-        savingRef.current = false;
-        setSaving(false);
-      }
-      return;
-    }
-
     let currentDraftItem = null;
     if (itemDraftDirty) {
       const draft = buildCurrentItem();
@@ -855,31 +804,6 @@ export default function NewDeliveryModal({
 
         <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden p-3 sm:p-4 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.4fr)] lg:grid-rows-1">
           <form id="delivery-form" className="min-h-0 min-w-0 space-y-4 overflow-y-auto pr-1" onSubmit={saveDelivery} noValidate>
-            {!initialPurchase && <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#e7e5e4] bg-white p-1">
-              {[['simple', 'Simple'], ['detailed', 'Detailed']].map(([mode, label]) => <button key={mode} type="button" onClick={() => setStockMode(mode)} className={`h-10 rounded-lg font-semibold text-sm ${stockMode === mode ? 'bg-[#ffedd5] text-[#ea580c]' : 'text-[#57534e]'}`}>{label}</button>)}
-            </div>}
-
-            {stockMode === 'simple' && !initialPurchase ? <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field
-                  label="Supplier (optional)"
-                  name="supplier"
-                  value={supplier}
-                  onChange={(event) => { setSupplier(event.target.value); setSelectedProductId("") }}
-                  options={[["", "No supplier"], ...suppliers.map((entry) => [entry.id, entry.name])]}
-                  error={errors.supplier}
-                />
-                <Field label="Date" name="arrivalDate" type="date" value={arrivalDate} onChange={(event) => setArrivalDate(event.target.value)} error={errors.arrivalDate} />
-              </div>
-              <div className="p-4 rounded-xl bg-[#fafbf8] border border-[#ece7e3] space-y-4">
-                <h3 className="text-sm font-bold text-[#1c1917] uppercase tracking-wider">Quick stock entry</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="Number of suits" name="simpleSuits" type="number" min="1" value={simpleSuits} onChange={(event) => setSimpleSuits(event.target.value)} placeholder="e.g. 50" error={errors.simpleSuits} />
-                  <Field label="Total price (Rs.)" name="simpleTotalPrice" type="number" min="0" step="0.01" value={simpleTotalPrice} onChange={(event) => setSimpleTotalPrice(event.target.value)} placeholder="e.g. 25000" error={errors.simpleTotalPrice} />
-                </div>
-                {Number(simpleSuits) > 0 && Number(simpleTotalPrice) > 0 && <p className="text-sm text-[#57534e]">Per suit cost: <strong className="text-[#ea580c]">Rs. {Math.round(Number(simpleTotalPrice) / Number(simpleSuits)).toLocaleString()}</strong></p>}
-              </div>
-            </> : <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field
                 label="Supplier"
@@ -905,9 +829,9 @@ export default function NewDeliveryModal({
                 error={errors.arrivalDate}
                 disabled={Boolean(initialPurchase && addingStock)}
               />
-            </div></>}
+            </div>
 
-            {stockMode === 'detailed' && (!initialPurchase || addingStock) && <div className="p-4 sm:p-5 rounded-xl bg-[#fafbf8] border border-[#ece7e3] space-y-4">
+            {(!initialPurchase || addingStock) && <div className="p-4 sm:p-5 rounded-xl bg-[#fafbf8] border border-[#ece7e3] space-y-4">
               <h3 className="text-sm font-bold text-[#1c1917] uppercase tracking-wider">
                 {addingStock ? "New items for this delivery" : "Item details"}
               </h3>
@@ -1043,7 +967,7 @@ export default function NewDeliveryModal({
             >
               + Add Stock to This Delivery
             </button>}
-            {stockMode === 'detailed' && <PaymentDetails
+            {<PaymentDetails
               items={[...(addingStock ? [...items, ...appendItems] : items), ...draftForTotals]}
               method={paymentMethod}
               amountPaid={amountPaid}
@@ -1076,7 +1000,7 @@ export default function NewDeliveryModal({
 
 </form>
 
-          {stockMode === 'simple' && !initialPurchase ? null : initialPurchase ? <DeliveryCart key={addingStock ? 'append' : 'edit'} items={(addingStock ? appendItems : items).map((item) => ({ ...item, batchNumber: item.batchNumber || (addingStock ? appendBatchNumber : batchNumber) }))} editable={!addingStock} append={addingStock} onUpdate={updateItem} onRemove={(id) => !addingStock && !window.confirm('Remove this stock item from the delivery? Save the delivery to apply this change.') ? undefined : addingStock ? setAppendItems((current) => current.filter((item) => item.id !== id)) : setItems((current) => current.filter((item) => item.id !== id))} /> : <div className="min-h-0 min-w-0 overflow-y-auto"><AddedStockCard
+          {initialPurchase ? <DeliveryCart key={addingStock ? 'append' : 'edit'} items={(addingStock ? appendItems : items).map((item) => ({ ...item, batchNumber: item.batchNumber || (addingStock ? appendBatchNumber : batchNumber) }))} editable={!addingStock} append={addingStock} onUpdate={updateItem} onRemove={(id) => !addingStock && !window.confirm('Remove this stock item from the delivery? Save the delivery to apply this change.') ? undefined : addingStock ? setAppendItems((current) => current.filter((item) => item.id !== id)) : setItems((current) => current.filter((item) => item.id !== id))} /> : <div className="min-h-0 min-w-0 overflow-y-auto"><AddedStockCard
             items={(addingStock ? appendItems : items).map((item) => ({ ...item, batchNumber: item.batchNumber || (addingStock ? appendBatchNumber : batchNumber) }))}
             editable={!addingStock}
             showPaymentSummary={!addingStock}

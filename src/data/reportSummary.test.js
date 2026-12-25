@@ -204,3 +204,12 @@ test('what is owed is counted as it stands, with advances kept separate', () => 
   assert.equal(empty.receivable, 0)
   assert.equal(empty.payable, 0)
 })
+
+test('returned suits are counted apart from suits sold', () => {
+  const figures = periodFigures({
+    ...shop,
+    sales: [{ id: 's', date: '2026-12-07', subtotal: 7500, returnTotal: 1000, total: 6500, items: [{ quantity: 10 }, { quantity: 3, isReturn: true }] }],
+    returns: [{ id: 'r', date: '2026-12-07', saleId: null, adjustmentSaleId: 's', quantity: 3, amount: 1000, refundType: 'sale-adjustment' }],
+  }, '2026-12-07', '2026-12-07')
+  assert.deepEqual([figures.totalSuits, figures.returnedSuits, figures.netSales], [10, 3, 6500])
+})
