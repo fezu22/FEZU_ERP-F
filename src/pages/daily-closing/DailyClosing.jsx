@@ -1,18 +1,18 @@
 import { BANK_OPTIONS } from '../../components/Payment/Payment.jsx'
 import { dailyBankReceipts } from '../../data/dailyBankReceipts.js'
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Wallet, Landmark, TrendingUp, TrendingDown, Banknote, CalendarDays, ArrowRightLeft, ReceiptText, History, ShieldCheck } from 'lucide-react'
+import { Wallet, Landmark, TrendingUp, TrendingDown, Banknote, ArrowRightLeft, ReceiptText, History } from 'lucide-react'
 import { calculateBankBalanceSummary, calculateDailyProfit } from '../../data/businessLogic.js'
 import DailyClosingForm from '../../components/DailyClosingForm/DailyClosingForm.jsx'
 import SavedDailyRecords from '../../components/SavedDailyRecords/SavedDailyRecords.jsx'
 import FinanceClosingDashboard from './FinanceClosingDashboard.jsx'
 import { calculateDailyClosing, localDateString } from '../../data/businessLogic.js'
 import { hasModulePermission } from '../../permissions.js'
-import { canEditDailyOpening, resolveDailyClosingTab } from '../../data/dailyClosingAccess.js'
+import { canEditDailyOpening } from '../../data/dailyClosingAccess.js'
 
-export default function DailyClosing({ database, onSave, onDelete, onReviewStock, user, branchId = 'default', initialTab = 'overview', onAddBank, onUpdateBank, onSaveBankBalances, onRecordBankTransaction, onCreateCheque, onUpdateChequeStatus, onUpdateChequeDetails }) {
+export default function DailyClosing({ database, onSave, onDelete, user, branchId = 'default', onAddBank, onUpdateBank, onSaveBankBalances, onRecordBankTransaction, onCreateCheque, onUpdateChequeStatus, onUpdateChequeDetails }) {
   const [date, setDate] = useState(localDateString())
-  const [activeTab, setActiveTab] = useState(initialTab)
+  const [activeTab, setActiveTab] = useState('overview')
   const [editingOpening, setEditingOpening] = useState(false)
   const [opening, setOpening] = useState('')
   const [note, setNote] = useState('')
@@ -27,30 +27,12 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
   const canDaily = (action) => user?.role === 'admin' || hasModulePermission(user?.permissions, 'dailyClosing', action)
   const canEditOpening = canEditDailyOpening(user)
   const canViewCash = ['cashManagement', 'dailyOpeningCreate', 'dailyOpeningEdit', 'dailyClosingCreate', 'dailyClosingEdit', 'dailyHistory'].some((action) => canDaily(action))
-  const [year, month, day] = date.split('-').map(Number)
-  const monthEndDate = Number.isInteger(day) && day === new Date(year, month, 0).getDate()
-  const monthlyAudit = [...(database.stockAudits || [])].reverse().find((audit) => audit.period === 'monthly' && audit.periodKey === date.slice(0, 7) && String(audit.date || '').slice(0, 7) === date.slice(0, 7))
-  const auditedCounts = new Map((monthlyAudit?.items || []).map((item) => [item.productId, Number(item.countedAvailable)]))
-  const stockAuditMismatches = database.products.filter((product) => auditedCounts.get(product.id) !== Number(product.stockQuantity || 0) - Number(product.reservedQuantity || 0))
-  const stockAuditDone = Boolean(monthlyAudit) && auditedCounts.size === database.products.length && stockAuditMismatches.length === 0
-  const stockAuditMessage = !monthlyAudit
-    ? `No monthly stock review is saved for ${date.slice(0, 7)}.`
-    : auditedCounts.size !== database.products.length
-      ? 'The saved review does not include every current stock item.'
-      : stockAuditMismatches.length
-        ? `${stockAuditMismatches.length} stock item${stockAuditMismatches.length === 1 ? '' : 's'} changed after review${stockAuditMismatches.length <= 3 ? `: ${stockAuditMismatches.map((product) => product.article || product.code || product.name).join(', ')}` : ''}. Review stock again.`
-        : 'Monthly stock review complete.'
-  const canSaveClosing = !monthEndDate || stockAuditDone
-  const selectedTab = resolveDailyClosingTab(activeTab, openingRecord)
+  const canChangeOpening = openingRecord ? canEditOpening : canDaily('dailyOpeningCreate')
   useEffect(() => {
-    setActiveTab(initialTab === 'closing' && !openingRecord ? 'opening' : initialTab)
     setEditingOpening(false)
-    setOpening(openingRecord?.amount == null ? '' : String(openingRecord.amount))
+    setOpening('')
     setNote(openingRecord?.note || '')
-  }, [date, openingRecord?.id, openingRecord?.updatedAt, initialTab])
-  useEffect(() => {
-    if (activeTab === 'closing' && !openingRecord) setActiveTab('opening')
-  }, [activeTab, openingRecord?.id])
+  }, [date, openingRecord?.id, openingRecord?.updatedAt])
   const onDate = (entry) => String(entry.date || '').slice(0, 10) === date
   const bankLedgerIn = database.payments.filter((entry) => onDate(entry) && entry.type === 'customer-payment' && ['bank', 'cheque-cleared'].includes(entry.method)).reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
   const bankIn = Number(movement.bankSales || 0) + database.payments.filter((entry) => onDate(entry) && entry.type === 'customer-payment' && ['bank', 'cheque-cleared'].includes(entry.method) && !(database.sales || []).some((sale) => sale.id === entry.referenceId)).reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
@@ -70,18 +52,20 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
   }))
   const openingRecords = closingRecords.filter((entry) => entry.type === 'opening')
   const savedClosingRecords = closingRecords.filter((entry) => entry.type === 'closing')
-  const saveOpening = () => {
-    if (openingRecord && !canEditOpening) return
-    if (!Number.isFinite(Number(opening)) || Number(opening) < 0 || opening === '') return
-    return onSave({ type: 'opening', date, branchId, amount: Number(opening), note })
+  const saveOpening = async () => {
+    if (!canChangeOpening || opening === '' || !(Number(opening) >= 0)) return
+    if (await onSave({ type: 'opening', date, branchId, amount: Number(opening), note })) setEditingOpening(false)
   }
   const movements = [
+    ['Opening cash', movement.opening],
     ['Cash sales', movement.cashSales],
     ['Customer cash received', movement.customerPayments],
     ['Other cash received', movement.cashOtherReceipts],
-    ['Supplier cash paid', -movement.supplierPayments],
-    ['Cash refunds', -movement.cashRefunds],
-    ['Cash expenses / withdrawals', -movement.cashExpenses],
+    ['Supplier cash paid', 0 - movement.supplierPayments],
+    ['Cash refunds', 0 - movement.cashRefunds],
+    ['Cash expenses', 0 - movement.cashExpenses],
+    ['Cash from bank', movement.cashWithdrawals],
+    ['Cash put in bank', 0 - movement.cashDeposits],
   ]
   const saleBreakdown = [
     ['Cash sales', movement.cashSales],
@@ -98,8 +82,7 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
 
   const navTabs = [
     ['overview', 'Overview', Wallet],
-    ['opening', 'Daily Opening', Banknote],
-    ['closing', 'Daily Closing', CalendarDays],
+    ['closing', 'Cash count', Banknote],
     ...(canDaily('bankBalances') || canDaily('cashManagement') ? [['summary', 'Banks & Wallets', Landmark]] : []),
     ...(canDaily('chequeRecords') ? [['cheques', 'Cheques', ReceiptText]] : []),
     ...(canDaily('withdrawals') ? [['withdrawals', 'Withdrawals & Transfers', ArrowRightLeft]] : []),
@@ -114,10 +97,10 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
             KATASYS / FINANCIAL MANAGEMENT · <span dir="rtl">{'\u0645\u0627\u0644\u06cc \u0627\u0646\u062a\u0638\u0627\u0645'}</span>
           </p>
           <h1 className="text-[#1c1917] text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">
-            Daily Opening &amp; Closing <span className="text-lg sm:text-xl lg:text-2xl font-semibold text-[#78716c]" dir="rtl">{'\u0631\u0648\u0632\u0627\u0646\u06c1 \u06a9\u06be\u0648\u0644\u0646\u0627 \u0627\u0648\u0631 \u0628\u0646\u062f\u0634'}</span>
+            Daily cash <span className="text-lg sm:text-xl lg:text-2xl font-semibold text-[#78716c]" dir="rtl">روزانہ نقدی</span>
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#78716c]">
-            Manage your daily cash, banks, cheques and closing. · <span dir="rtl">{'\u0631\u0648\u0632\u0627\u0646\u06c1 \u0646\u0642\u062f\u06cc\u060c \u0628\u06cc\u0646\u06a9 \u0627\u0648\u0631 \u0628\u0646\u062f\u0634 \u06a9\u0627 \u0627\u0646\u062a\u0638\u0627\u0645'}</span>
+            See today’s cash, banks and cheques. Counting the drawer is optional. · <span dir="rtl">آج کی نقدی، بینک اور چیک دیکھیں۔ نقدی گننا ضروری نہیں۔</span>
           </p>
         </div>
 
@@ -134,18 +117,16 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
 
       <nav className="flex items-center gap-1.5 overflow-x-auto border-b border-[#e9e4e0] mb-7 pb-px" aria-label="Financial management pages">
         {navTabs.map(([value, label, Icon]) => {
-          const blockedClosing = value === 'closing' && !openingRecord
-          return <button key={value} type="button" disabled={blockedClosing} title={blockedClosing ? 'Complete Daily Opening first' : undefined} onClick={() => setActiveTab(value)} aria-current={selectedTab === value ? 'page' : undefined}
-            className={`inline-flex shrink-0 items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-[3px] transition-colors ${selectedTab === value ? 'border-orange-700 text-orange-800 bg-white rounded-t-lg' : blockedClosing ? 'border-transparent text-[#b1aba7] cursor-not-allowed' : 'border-transparent text-[#78716c] hover:text-orange-800'}`}>
+          return <button key={value} type="button" onClick={() => setActiveTab(value)} aria-current={activeTab === value ? 'page' : undefined}
+            className={`inline-flex shrink-0 items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-[3px] transition-colors ${activeTab === value ? 'border-orange-700 text-orange-800 bg-white rounded-t-lg' : 'border-transparent text-[#78716c] hover:text-orange-800'}`}>
             <Icon size={16} />{label}</button>
         })}
       </nav>
-      {!openingRecord && <p role="status" className="-mt-5 mb-6 text-sm text-amber-800">Complete Daily Opening for {date} before Daily Closing becomes available.</p>}
-      {selectedTab === 'overview' && <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Financial Overview</h2><p className="text-sm text-[#857c75] mt-1">Live figures from saved financial records · {date}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${openingRecord ? 'bg-orange-100 text-orange-800' : 'bg-amber-100 text-amber-800'}`}>{openingRecord ? '● Opening completed' : '● Opening pending'}</span></div>
+      {activeTab === 'overview' && <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Financial Overview</h2><p className="text-sm text-[#857c75] mt-1">Live figures from saved financial records · {date}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${closingRecord ? 'bg-orange-100 text-orange-800' : 'bg-[#f5f5f4] text-[#57534e]'}`}>{closingRecord ? 'Cash counted' : 'Cash not counted'}</span></div>
         <section className="grid grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4" aria-label="Daily finance overview">
           {[
-            ['Opening Cash', openingRecord ? formatMoney(openingRecord.amount) : 'Not opened', openingRecord ? 'Opening saved' : 'Start your day', 'bg-[#f7efe9]', Wallet],
+            ['Opening Cash', formatMoney(movement.opening), openingRecord ? 'Entered by hand' : 'Carried over from the day before', 'bg-[#f7efe9]', Wallet],
             ['Current Cash Balance', formatMoney(movement.expectedCash), 'Calculated from ledger', 'bg-[#eaf3ff]', Banknote],
             ['Total Bank Balance', canDaily('bankBalances') ? formatMoney(bankSummary.currentTotal) : 'Restricted', 'Saved bank accounts', 'bg-[#f1efff]', Landmark],
             ['Total Profit', formatMoney(profit.netProfit), `Gross ${formatMoney(profit.grossProfit)}`, 'bg-[#f8eee7]', TrendingUp],
@@ -167,75 +148,16 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
           <div className="mt-5 pt-4 border-t border-[#ece8e5] flex justify-between items-center"><span className="text-sm font-semibold text-[#72655c]">Total received in banks today</span><strong className="text-xl text-orange-800">{formatMoney(bankReceipts.total)}</strong></div>
         </section>}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section className="rounded-2xl bg-white border border-[#eae6e3] p-5 sm:p-6 shadow-sm"><h3 className="text-lg font-bold mb-4">Cash Position</h3><div className="space-y-3">{[['Opening Cash', openingRecord?.amount || 0], ['Cash Sales', movement.cashSales], ['Customer Recoveries', movement.customerPayments], ['Cash Refunds', -movement.cashRefunds], ['Cash Expenses', -movement.cashExpenses], ['Supplier Payments', -movement.supplierPayments]].map(([label, amount]) => <div key={label} className="flex justify-between gap-3 text-sm"><span className="text-[#78716c]">{label}</span><strong className={amount < 0 ? 'text-rose-700' : 'text-[#4c3524]'}>{formatMoney(amount)}</strong></div>)}</div><div className="border-t mt-4 pt-4 flex justify-between gap-3"><strong>Expected Cash</strong><strong className="text-orange-800">{formatMoney(movement.expectedCash)}</strong></div></section>
+          <section className="rounded-2xl bg-white border border-[#eae6e3] p-5 sm:p-6 shadow-sm"><h3 className="text-lg font-bold mb-4">Cash Position</h3><div className="space-y-3">{[['Opening Cash', movement.opening], ['Cash Sales', movement.cashSales], ['Customer Recoveries', movement.customerPayments], ['Cash Refunds', -movement.cashRefunds], ['Cash Expenses', -movement.cashExpenses], ['Supplier Payments', -movement.supplierPayments]].map(([label, amount]) => <div key={label} className="flex justify-between gap-3 text-sm"><span className="text-[#78716c]">{label}</span><strong className={amount < 0 ? 'text-rose-700' : 'text-[#4c3524]'}>{formatMoney(amount)}</strong></div>)}</div><div className="border-t mt-4 pt-4 flex justify-between gap-3"><strong>Expected Cash</strong><strong className="text-orange-800">{formatMoney(movement.expectedCash)}</strong></div></section>
           <section className="rounded-2xl bg-white border border-[#eae6e3] p-5 sm:p-6 shadow-sm"><h3 className="text-lg font-bold mb-4">Today’s Financial Summary</h3><div className="space-y-3">{[['Cash Sales', movement.cashSales], ['Bank Sales', movement.bankSales], ['Cheque Sales', movement.chequeSales], ['Credit Sales', movement.creditSales], ['Gross Profit', profit.grossProfit], ['Total Expenses', movement.expenseTotal]].map(([label, amount]) => <div key={label} className="flex justify-between gap-3 text-sm"><span className="text-[#78716c]">{label}</span><strong>{formatMoney(amount)}</strong></div>)}</div><div className="border-t mt-4 pt-4 flex justify-between gap-3"><strong>Net Profit</strong><strong className="text-orange-800">{formatMoney(profit.netProfit)}</strong></div></section>
         </div>
-        {!openingRecord && <button type="button" onClick={() => setActiveTab('opening')} className="px-5 py-3 bg-[#693917] text-white rounded-xl text-sm font-bold">Open Today’s Cash →</button>}
       </div>}
-      {selectedTab === 'opening' ? (
-
-        <>
-        <section id="daily-opening-panel" role="tabpanel" aria-labelledby="daily-opening-tab" className="p-5 sm:p-7 rounded-2xl bg-white border border-[#e7e5e4] shadow-panel space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#f5f5f4]">
-            <h2 className="text-[#1c1917] text-lg sm:text-xl font-bold">Daily opening</h2>
-            <span className={`px-2.5 py-1 rounded-md text-xs font-semibold ${openingRecord ? 'bg-[#ffedd5] text-[#9a3412]' : 'bg-[#fff7ed] text-[#78716c]'}`}>
-              {openingRecord ? 'Saved' : 'Not saved'}
-            </span>
-          </div>
-          {openingRecord ? <div className="rounded-xl bg-orange-50 border border-orange-100 p-4">
-            <p className="font-semibold text-orange-800 flex items-center gap-2"><CheckCircle2 size={18} /> Today's opening has been completed</p>
-            <p className="mt-2 text-sm text-[#1c1917]">Opening cash: <strong>{formatMoney(openingRecord.amount)}</strong></p>
-            <p className="mt-1 text-xs text-[#746961]">{openingRecord.note || 'Opening recorded successfully.'}</p>
-          </div> : <p className="text-xs sm:text-sm text-[#78716c]">Enter the cash physically available before sales start.</p>}
-          {openingRecord && !canEditOpening && <p className="text-xs text-[#78716c]">Only an administrator can edit a saved daily opening.</p>}
-          {openingRecord && canEditOpening && !editingOpening && <button type="button" onClick={() => setEditingOpening(true)} className="text-xs font-bold text-orange-800 underline">Edit opening</button>}
-          {(!openingRecord || (editingOpening && canEditOpening)) && <>
-          <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#1c1917]">
-            Opening cash in drawer
-            <input
-              type="number"
-              min="0"
-              placeholder="0"
-              value={opening}
-              disabled={Boolean(openingRecord) && !canEditOpening}
-              onChange={(event) => setOpening(event.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl border border-[#e7e5e4] bg-white text-sm text-[#1c1917] focus:outline-none focus:border-[#ea580c]"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#1c1917]">
-            Opening note (optional)
-            <textarea
-              value={note}
-              disabled={Boolean(openingRecord) && !canEditOpening}
-              onChange={(event) => setNote(event.target.value)}
-              rows="2"
-              className="w-full p-3 rounded-xl border border-[#e7e5e4] bg-white text-sm text-[#1c1917] focus:outline-none focus:border-[#ea580c]"
-            />
-          </label>
-
-          {canDaily('dailyOpeningCreate') || canEditOpening ? <button
-            type="button"
-            className="w-full h-11 rounded-xl bg-[#ea580c] hover:bg-[#c2410c] disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer active:scale-98"
-            disabled={opening === '' || (openingRecord ? !canEditOpening : !canDaily('dailyOpeningCreate'))}
-            onClick={saveOpening}
-          >
-            {openingRecord ? 'Update daily opening' : 'Save daily opening'}
-        </button> : <p className="text-xs text-[#78716c]">You have view-only access to the daily opening.</p>}
-          </>}
-        </section>
-
-        </>
-      ) : selectedTab === 'closing' ? (
-        <div id="daily-closing-panel" role="tabpanel" aria-labelledby="daily-closing-tab">
-          {monthEndDate && <div className={`mb-5 p-4 rounded-xl border ${stockAuditDone ? 'border-[#e2d3c9] bg-[#f8f4f1]' : 'border-amber-300 bg-amber-50'}`}>
-            <p className="text-sm font-semibold text-[#1c1917]">{stockAuditDone ? stockAuditMessage : `${stockAuditMessage} Review and update stock before saving this month-end closing.`}</p>
-            {!stockAuditDone && <button type="button" onClick={onReviewStock} className="mt-3 h-10 px-4 rounded-lg bg-[#ea580c] text-white text-sm font-semibold">Review and update stock</button>}
-          </div>}
+      {activeTab === 'closing' ? (
+        <div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             {canViewCash && <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#e7e5e4] shadow-panel space-y-4">
               <h2 className="text-[#1c1917] text-lg sm:text-xl font-bold pb-3 border-b border-[#f5f5f4]">
-                Today’s movement
+                Cash today
               </h2>
               <div className="space-y-3">
                 {movements.map(([label, amount]) => (
@@ -253,11 +175,25 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
                   Rs. {Math.round(movement.expectedCash).toLocaleString()}
                 </strong>
               </div>
+              {canChangeOpening && !editingOpening && <button type="button" onClick={() => setEditingOpening(true)} className="cursor-pointer text-sm font-semibold text-orange-800 underline">Change opening cash</button>}
+              {editingOpening && <div className="space-y-3 rounded-xl border border-[#e7e5e4] p-4">
+                <p className="text-sm text-[#57534e]">Opening cash is carried over by itself. Change it only if the drawer started with a different amount.</p>
+                <label className="block text-sm font-semibold text-[#1c1917]">Opening cash in drawer
+                  <input type="number" min="0" placeholder={String(Math.round(movement.opening))} value={opening} onChange={(event) => setOpening(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e5e4] bg-white px-3.5 text-sm focus:border-[#ea580c] focus:outline-none" />
+                </label>
+                <label className="block text-sm font-semibold text-[#1c1917]">Note (optional)
+                  <input value={note} onChange={(event) => setNote(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e5e4] bg-white px-3.5 text-sm focus:border-[#ea580c] focus:outline-none" />
+                </label>
+                <div className="flex gap-3">
+                  <button type="button" disabled={opening === ''} onClick={saveOpening} className="h-11 flex-1 cursor-pointer rounded-xl bg-[#ea580c] text-sm font-bold text-white disabled:opacity-50">Save opening cash</button>
+                  <button type="button" onClick={() => setEditingOpening(false)} className="h-11 cursor-pointer rounded-xl border border-[#e7e5e4] px-4 text-sm font-semibold">Cancel</button>
+                </div>
+              </div>}
             </section>}
 
             {canViewCash && <DailyClosingForm
               expectedCash={movement.expectedCash}
-              canSave={canSaveClosing && (closingRecord ? canDaily('dailyClosingEdit') : canDaily('dailyClosingCreate'))}
+              canSave={closingRecord ? canDaily('dailyClosingEdit') : canDaily('dailyClosingCreate')}
               canEdit={closingRecord ? canDaily('dailyClosingEdit') : canDaily('dailyClosingCreate')}
               existingRecord={closingRecord}
               onSave={({ expected, actual, note: closingNote, correctionReason }) =>
@@ -290,10 +226,10 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
 
 
         </div>
-      ) : financeTabs.includes(selectedTab) ? (
+      ) : financeTabs.includes(activeTab) ? (
         <FinanceClosingDashboard
           database={database} date={date} movement={movement} user={user} permissions={user?.permissions || {}}
-          externalTab={selectedTab} onAddBank={onAddBank} onUpdateBank={onUpdateBank}
+          externalTab={activeTab} onAddBank={onAddBank} onUpdateBank={onUpdateBank}
           onSaveBankBalances={onSaveBankBalances} onRecordBankTransaction={onRecordBankTransaction}
           onUpdateChequeStatus={onUpdateChequeStatus} onUpdateChequeDetails={onUpdateChequeDetails}
           onCreateCheque={onCreateCheque}

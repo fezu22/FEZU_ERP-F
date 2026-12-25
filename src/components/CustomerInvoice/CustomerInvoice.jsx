@@ -1,7 +1,11 @@
-import { useState } from 'react'
+import SuggestInput from '../SuggestInput.jsx'
+import { addressesMatching, customerAddress, customersMatching } from '../../data/customerSuggestions.js'
+
+const fieldClass = 'w-full h-11 sm:h-12 px-3.5 sm:px-4 rounded-xl border border-[#e7e5e4] bg-white text-[#1c1917] text-sm sm:text-base placeholder:text-[#7b857e] focus:outline-none focus:border-[#ea580c] focus:ring-3 focus:ring-[#ea580c]/15 transition-all'
 
 export default function CustomerInvoice({
   customers = [],
+  bills = [],
   selectedCustomerId = 'walk-in',
   customerName = '',
   onCustomerNameChange,
@@ -14,10 +18,14 @@ export default function CustomerInvoice({
   address,
   onAddressChange,
 }) {
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const customer = customers.find((entry) => entry.id === selectedCustomerId)
   const shownName = customer?.name || customerName
-  const matches = customers.filter((entry) => entry.active !== false && shownName.trim() && `${entry.name} ${entry.phone || ''} ${entry.address || entry.city || ''}`.toLowerCase().includes(shownName.trim().toLowerCase())).slice(0, 6)
+  const asSuggestion = (entry) => ({ key: entry.id, title: entry.name, detail: [entry.phone, customerAddress(entry)].filter(Boolean).join(' · '), onPick: () => { onCustomerNameChange(entry.name); onCustomerChange(entry.id) } })
+  const isWalkIn = !customer
+  const addressSuggestions = [
+    ...(isWalkIn ? customersMatching(customers, address).map(asSuggestion) : []),
+    ...addressesMatching(customers, bills, address).map((value) => ({ key: `address-${value}`, title: value, onPick: () => onAddressChange(value) })),
+  ]
   const khata =
     selectedCustomerId === 'walk-in'
       ? 0
@@ -41,18 +49,13 @@ export default function CustomerInvoice({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
         <div className="flex flex-col">
           <label htmlFor="customer-select" className="text-[#1c1917] text-sm sm:text-base font-semibold mb-2">Customer / retailer</label>
-          <div className="relative">
-            <input id="customer-select" role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen} aria-controls="customer-suggestions" autoComplete="off" placeholder="Type a customer name or phone" className="w-full h-11 sm:h-12 px-3.5 sm:px-4 rounded-xl border border-[#e7e5e4] bg-white text-[#1c1917] text-sm sm:text-base focus:outline-none focus:border-[#ea580c] focus:ring-3 focus:ring-[#ea580c]/15 transition-all" value={shownName} onFocus={() => setSuggestionsOpen(true)} onBlur={() => setTimeout(() => setSuggestionsOpen(false), 120)} onChange={(event) => { onCustomerNameChange(event.target.value); setSuggestionsOpen(true) }} />
-            {suggestionsOpen && <div id="customer-suggestions" role="listbox" className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[#e7e5e4] bg-white p-1 shadow-lg">
-              {matches.map((entry) => <button key={entry.id} type="button" role="option" aria-selected={String(entry.id) === String(selectedCustomerId)} onMouseDown={(event) => event.preventDefault()} onClick={() => { onCustomerNameChange(entry.name); onCustomerChange(entry.id); setSuggestionsOpen(false) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-[#1c1917] hover:bg-[#f7efe9]"><strong>{entry.name}</strong>{(entry.phone || entry.address || entry.city) && <small className="ml-2 text-[#78716c]">{[entry.phone, entry.address || entry.city].filter(Boolean).join(' · ')}</small>}</button>)}
-              <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onCustomerChange('walk-in'); setSuggestionsOpen(false) }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#ea580c] hover:bg-[#f7efe9]">Use as walk-in customer</button>
-            </div>}
-          </div>
-          <span className="mt-1 text-xs text-[#78716c]">Type a saved customer to select automatically, or use this sale as walk-in.</span>
+          <SuggestInput id="customer-select" placeholder="Type a customer name or phone" className={fieldClass} value={shownName} onChange={onCustomerNameChange}
+            suggestions={customersMatching(customers, shownName).map(asSuggestion)}
+            footer={shownName.trim() ? { title: 'Clear and use walk-in customer', onPick: () => { onCustomerNameChange(''); onCustomerChange('walk-in') } } : null} />
+          <span className="mt-1 text-xs text-[#78716c]">Pick a saved customer, or type a new name and it is saved with the bill.</span>
           <div className="mt-2 text-xs sm:text-sm text-[#78716c] font-medium">
             Existing khata: <span className="font-semibold text-[#1c1917]">Rs. {Math.round(khata).toLocaleString()}</span>
           </div>
-          {!customer && <p className="mt-1 text-xs text-[#78716c]">If this walk-in sale has an unpaid balance, the customer will be saved in Customer Khata.</p>}
         </div>
 
         <div className="flex flex-col">
@@ -74,28 +77,15 @@ export default function CustomerInvoice({
           <label htmlFor="customer-phone" className="text-[#1c1917] text-sm sm:text-base font-semibold mb-2">
             Mobile number
           </label>
-          <input
-            id="customer-phone"
-            type="tel"
-            placeholder="0300 1234567"
-            className="w-full h-11 sm:h-12 px-3.5 sm:px-4 rounded-xl border border-[#e7e5e4] bg-white text-[#1c1917] text-sm sm:text-base placeholder:text-[#7b857e] focus:outline-none focus:border-[#ea580c] focus:ring-3 focus:ring-[#ea580c]/15 transition-all"
-            value={phone}
-            onChange={(event) => onPhoneChange(event.target.value)}
-          />
+          <SuggestInput id="customer-phone" type="tel" placeholder="0300 1234567" className={fieldClass} value={phone} onChange={onPhoneChange}
+            suggestions={isWalkIn ? customersMatching(customers, phone, 'phone').map(asSuggestion) : []} />
         </div>
 
         <div className="flex flex-col">
           <label htmlFor="address" className="text-[#1c1917] text-sm sm:text-base font-semibold mb-2">
             Address
           </label>
-          <input
-            id="address"
-            type="text"
-            placeholder="Market / shop location"
-            className="w-full h-11 sm:h-12 px-3.5 sm:px-4 rounded-xl border border-[#e7e5e4] bg-white text-[#1c1917] text-sm sm:text-base placeholder:text-[#7b857e] focus:outline-none focus:border-[#ea580c] focus:ring-3 focus:ring-[#ea580c]/15 transition-all"
-            value={address}
-            onChange={(event) => onAddressChange(event.target.value)}
-          />
+          <SuggestInput id="address" type="text" placeholder="Market / shop location" className={fieldClass} value={address} onChange={onAddressChange} suggestions={addressSuggestions} />
         </div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { moreUrduMessages } from './urduMore.js'
 
 export const urduMessages = {
   'Fazal Clothes · Account statement': 'فضل کلاتھز · کھاتہ اسٹیٹمنٹ',
@@ -154,7 +155,7 @@ export const urduMessages = {
   'Customer khata': 'گاہک کا کھاتہ',
   'Cheque register': 'چیک رجسٹر',
   'Shop expenses': 'دکان کے اخراجات',
-  'Daily closing': 'روزانہ اختتام',
+  'Daily cash': 'روزانہ نقدی',
   'Reports': 'رپورٹس',
   'Settings': 'ترتیبات',
   'New sale': 'نئی فروخت',
@@ -367,7 +368,7 @@ export const urduMessages = {
   'DATE': 'تاریخ',
   'CREDIT': 'کریڈٹ',
   'REFUND': 'نقد واپسی',
-  'Daily closing': 'روزانہ اختتام',
+  'Daily cash': 'روزانہ نقدی',
   'Reports': 'رپورٹس',
   'Settings': 'ترتیبات',
   'Session-only frontend workspace.': 'صرف اسی سیشن کے لیے ایپ ورک اسپیس۔',
@@ -714,83 +715,156 @@ const additionalUrduMessages = {
   'held': 'روکا گیا',
 }
 
-const translatedAttributes = ['placeholder', 'title', 'aria-label']
+const arabic = /[\u0600-\u06FF]/
+const skipped = 'script,style,svg,textarea,[data-no-translate]'
+// What each text node said in English, and what we put in its place.
 const textRecords = new WeakMap()
 const attributeRecords = new WeakMap()
+const optionValues = new WeakSet()
 
-function preserveWhitespace(source, translated) {
-  const leading = source.match(/^\s*/)?.[0] || ''
-  const trailing = source.match(/\s*$/)?.[0] || ''
-  return `${leading}${translated}${trailing}`
+const lookUp = (text) => urduMessages[text] ?? additionalUrduMessages[text] ?? moreUrduMessages[text]
+
+const patterns = Object.entries(moreUrduMessages).filter(([english]) => /[#~]/.test(english)).map(([english, urdu]) => ({
+  urdu,
+  find: new RegExp(`^${english.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/#/g, '((?:Rs\\.\\s*)?[\\d,.]+)').replace(/~/g, '(.+?)')}$`),
+}))
+const found = new Map()
+
+export function translationFor(english) {
+  const text = english.replace(/\s+/g, ' ').trim()
+  if (!found.has(text)) {
+    if (found.size > 5000) found.clear()
+    found.set(text, findTranslation(text))
+  }
+  return found.get(text)
 }
 
-function translationFor(english) {
-  const direct = urduMessages[english] ?? additionalUrduMessages[english]
+function findTranslation(text) {
+  if (!/[a-z]/i.test(text)) return null
+  const direct = lookUp(text)
   if (direct) return direct
-  let match = english.match(/^Draft · (.+)$/)
-  if (match) return `ڈرافٹ · ${match[1]}`
-  match = english.match(/^Bank movement · (.+)$/)
-  if (match) return `بینک کی نقل و حرکت · ${match[1]}`
-  match = english.match(/^Rs\.\s*(.+)$/)
+  const ending = text.match(/^(.+?)\s*([:*]|→|…|\.\.\.)$/)
+  if (ending && lookUp(ending[1])) return `${lookUp(ending[1])}${ending[2] === '*' ? ' *' : ending[2]}`
+  for (const { find, urdu } of patterns) {
+    const parts = text.match(find)
+    if (parts) { let next = 1; return urdu.replace(/[#~](\d)?/g, (_, place) => `\u2068${parts[place || next++] ?? ''}\u2069`) }
+  }
+  // "2 bills · Rs. 500" is put together from the pieces that are known.
+  if (text.includes(' · ')) {
+    const pieces = text.split(' · ')
+    const urdu = pieces.map((piece) => /^Rs\./.test(piece) ? null : translationFor(piece))
+    if (urdu.some(Boolean)) return pieces.map((piece, index) => urdu[index] || piece).join(' · ')
+  }
+  let match = text.match(/^Rs\.\s*(.+)$/)
   if (match) return `روپے ${match[1]}`
-  match = english.match(/^No bills match "(.*)"\.$/)
+  match = text.match(/^No bills match "(.*)"\.$/)
   if (match) return `اس تلاش سے کوئی بل نہیں ملا: "${match[1]}"`
   return null
 }
 
-function applyTextLanguage(node, language) {
-  const current = node.nodeValue || ''
-  const trimmed = current.trim()
+const isAmount = (text) => /^[−-]?\s*Rs\.?\s*[−-]?[\d,.]*$/.test(text.trim())
+
+export function inLanguage(english, language) {
+  const urdu = isAmount(english) && language === 'en' ? null : translationFor(english)
+  if (!urdu) return english
+  if (language === 'ur') return urdu
+  // "Balance: Rs. 500" reads "Balance · بقایا: Rs. 500", so the value is not said twice.
+  const [, label, value] = english.match(/^([^:]{2,60}):\s+(\S[\s\S]*)$/) || []
+  if (label && lookUp(label.trim())) return `${label} · \u2067${lookUp(label.trim())}\u2069: ${value}`
+  // The Urdu is isolated so dates, amounts and brackets beside it stay in reading order.
+  const { body, ending } = splitEnding(english)
+  return `${body} · \u2067${urdu.replace(/^[+←·]\s*/, '').replace(/\s*[:→]$/, '')}\u2069${ending}`
+}
+
+function splitEnding(english) {
+  const [, body, ending] = english.trimEnd().match(/^([\s\S]*?)(\s*[:→])?$/)
+  return { body, ending: ending || '' }
+}
+
+const englishOf = (node) => {
   const record = textRecords.get(node)
-
-  if (language === 'en') {
-    if (record && trimmed === record.urdu) node.nodeValue = preserveWhitespace(current, record.english)
-    return
-  }
-
-  if (record && trimmed === record.urdu) return
-  const english = trimmed
-  const urdu = translationFor(english)
-  if (!urdu) return
-  textRecords.set(node, { english, urdu })
-  node.nodeValue = preserveWhitespace(current, urdu)
+  return record && node.nodeValue === record.shown ? record.english : node.nodeValue || ''
 }
 
-function applyAttributeLanguage(element, attribute, language) {
+function showText(node, english, shown) {
+  if (shown === english) textRecords.delete(node)
+  else textRecords.set(node, { english, shown })
+  if (node.nodeValue !== shown) node.nodeValue = shown
+}
+
+const hasOwnUrdu = (parent) => {
+  if (parent.closest('[dir="rtl"]:not(html)')) return true
+  const beside = [...parent.children, parent.nextElementSibling, parent.previousElementSibling]
+  return beside.some((element) => element?.getAttribute('dir') === 'rtl')
+    || [...parent.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && arabic.test(englishOf(node)))
+}
+
+function translateParent(parent, language) {
+  if (!parent || parent.closest(skipped)) return
+  const runs = []
+  let run = null
+  for (const node of parent.childNodes) {
+    if (node.nodeType !== Node.TEXT_NODE) { run = null; continue }
+    if (!run) runs.push(run = [])
+    run.push(node)
+  }
+  if (!runs.length) return
+  const keepEnglish = language === 'en' && hasOwnUrdu(parent)
+  // An option without a value is read back by its text, so its English text becomes the value.
+  if (parent.tagName === 'OPTION' && (!parent.hasAttribute('value') || optionValues.has(parent))) {
+    optionValues.add(parent)
+    const value = runs.flat().map(englishOf).join('').trim()
+    if (parent.getAttribute('value') !== value) parent.setAttribute('value', value)
+  }
+  for (const nodes of runs) {
+    const english = nodes.map(englishOf)
+    const whole = english.join('')
+    const labelled = language === 'en' && nodes.length > 1 && /[:.]$/.test(english[0].trim()) && translationFor(english[0])
+    const shown = keepEnglish ? whole : inLanguage(whole.trim(), language)
+    if (keepEnglish || labelled || shown === whole.trim()) {
+      nodes.forEach((node, index) => {
+        const own = english[index]
+        // Beside a live value, English mode translates only the label in front of it.
+        const alone = !keepEnglish && nodes.length > 1 && (language === 'ur' || labelled && index === 0) ? inLanguage(own.trim(), language) : own.trim()
+        showText(node, own, own.trim() ? own.replace(own.trim(), () => alone) : own)
+      })
+      continue
+    }
+    const before = whole.match(/^\s*/)[0]
+    const after = whole.match(/\s*$/)[0]
+    const last = nodes.length - 1
+    nodes.forEach((node, index) => {
+      if (language === 'ur') showText(node, english[index], index === last ? `${before}${shown}${after}` : '')
+      else if (index !== last) showText(node, english[index], english[index])
+      else {
+        const { body } = splitEnding(whole.trim())
+        const own = splitEnding(english[index]).body
+        showText(node, english[index], `${own}${shown.slice(body.length)}${after}`)
+      }
+    })
+  }
+}
+
+function translateAttribute(element, attribute, language) {
   const current = element.getAttribute(attribute)
-  if (!current) return
+  if (!current || element.closest(skipped) && element.tagName !== 'TEXTAREA') return
   let records = attributeRecords.get(element)
-  if (!records) {
-    records = new Map()
-    attributeRecords.set(element, records)
-  }
+  if (!records) attributeRecords.set(element, records = new Map())
   const record = records.get(attribute)
-
-  if (language === 'en') {
-    if (record && current === record.urdu) element.setAttribute(attribute, record.english)
-    return
-  }
-
-  if (record && current === record.urdu) return
-  const urdu = translationFor(current)
-  if (!urdu) return
-  records.set(attribute, { english: current, urdu })
-  element.setAttribute(attribute, urdu)
+  const english = record && current === record.shown ? record.english : current
+  // Screen readers get one language.
+  const shown = attribute === 'aria-label' && language === 'en' || arabic.test(english) ? english : inLanguage(english, language)
+  records.set(attribute, { english, shown })
+  if (current !== shown) element.setAttribute(attribute, shown)
 }
+
+const translatedAttributes = ['placeholder', 'title', 'aria-label']
 
 function translateTree(root, language) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let node = walker.nextNode()
-  while (node) {
-    if (!node.parentElement?.closest('script,style,svg,[data-no-translate]')) applyTextLanguage(node, language)
-    node = walker.nextNode()
-  }
-  if (root instanceof Element) {
-    for (const attribute of translatedAttributes) applyAttributeLanguage(root, attribute, language)
-    root.querySelectorAll('*').forEach((element) => {
-      if (element.closest('script,style,svg,[data-no-translate]')) return
-      for (const attribute of translatedAttributes) applyAttributeLanguage(element, attribute, language)
-    })
+  if (!(root instanceof Element)) return
+  for (const element of [root, ...root.querySelectorAll('*')]) {
+    translateParent(element, language)
+    for (const attribute of translatedAttributes) translateAttribute(element, attribute, language)
   }
 }
 
@@ -802,21 +876,22 @@ export function useDocumentLanguage(language) {
     translateTree(document.body, language)
 
     const observer = new MutationObserver((mutations) => {
+      const parents = new Set()
       for (const mutation of mutations) {
-        if (mutation.type === 'characterData') {
-          applyTextLanguage(mutation.target, language)
-        } else {
-          mutation.addedNodes.forEach((node) => {
-            if (node.nodeType === Node.TEXT_NODE) applyTextLanguage(node, language)
-            else if (node.nodeType === Node.ELEMENT_NODE) translateTree(node, language)
-          })
-          if (mutation.type === 'attributes' && translatedAttributes.includes(mutation.attributeName)) {
-            applyAttributeLanguage(mutation.target, mutation.attributeName, language)
-          }
+        if (mutation.type === 'attributes') translateAttribute(mutation.target, mutation.attributeName, language)
+        else if (mutation.type === 'characterData') parents.add(mutation.target.parentElement)
+        else {
+          parents.add(mutation.target)
+          mutation.addedNodes.forEach((node) => { if (node.isConnected) translateTree(node, language) })
         }
       }
+      parents.forEach((parent) => { if (parent?.isConnected) translateParent(parent, language) })
     })
     observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: translatedAttributes })
-    return () => observer.disconnect()
+
+    const { confirm, alert } = window
+    window.confirm = (message) => confirm.call(window, inLanguage(String(message ?? ''), language))
+    window.alert = (message) => alert.call(window, inLanguage(String(message ?? ''), language))
+    return () => { observer.disconnect(); window.confirm = confirm; window.alert = alert }
   }, [language])
 }

@@ -2,7 +2,7 @@ export default function SidebarBrand({ onClose, closeButtonRef }) {
   return (
     <div className="flex items-center justify-between gap-3 pb-2 border-b border-[#f5f5f4]">
       <div className="flex flex-col">
-        <strong className="text-[#1c1917] text-xl font-bold tracking-tight">Fazal Clothes</strong>
+        <strong data-no-translate className="text-[#1c1917] text-xl font-bold tracking-tight">Fazal Clothes</strong>
         <span className="text-[#78716c] text-[10px] font-medium">Fezu ERP</span>
       </div>
       <button

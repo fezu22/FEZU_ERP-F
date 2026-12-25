@@ -21,13 +21,13 @@ export default function DailyClosingForm({ expectedCash, onSave, canSave = true,
   return (
     <section data-keyboard-scope className="p-5 sm:p-7 rounded-2xl bg-white border border-[#e7e5e4] shadow-panel space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-[#f5f5f4]">
-        <h2 className="text-[#1c1917] text-lg sm:text-xl font-bold">3. Daily closing</h2>
+        <h2 className="text-[#1c1917] text-lg sm:text-xl font-bold">Count the drawer</h2>
         <span className="px-2.5 py-1 rounded-md bg-[#fff7ed] text-[#78716c] text-xs font-semibold">
-          {existingRecord ? 'Finalized' : cashCounted === '' ? 'Open' : 'Ready to save'}
+          {existingRecord ? 'Saved' : 'Optional'}
         </span>
       </div>
       <p className="text-xs sm:text-sm text-[#78716c]">
-        Expected cash is calculated automatically. Count your drawer and save the difference.
+        Count the cash when you want to check it. Tomorrow then starts from the amount you counted.
       </p>
 
       <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#1c1917]">
@@ -56,7 +56,7 @@ export default function DailyClosingForm({ expectedCash, onSave, canSave = true,
       </label>
 
       <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#1c1917]">
-        Closing note / difference reason (optional)
+        Note / reason for the difference (optional)
         <textarea
           value={note}
           disabled={!canEdit}
@@ -68,7 +68,7 @@ export default function DailyClosingForm({ expectedCash, onSave, canSave = true,
 
       {existingRecord?.finalized && <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#1c1917]">
         Correction reason
-        <textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} rows="2" required={correctionRequired} disabled={!canEdit} className="w-full p-3 rounded-xl border border-[#e7e5e4] bg-white text-sm text-[#1c1917] focus:outline-none focus:border-[#ea580c]" placeholder="Required when changing a finalized closing" />
+        <textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} rows="2" required={correctionRequired} disabled={!canEdit} className="w-full p-3 rounded-xl border border-[#e7e5e4] bg-white text-sm text-[#1c1917] focus:outline-none focus:border-[#ea580c]" placeholder="Required when changing a saved count" />
       </label>}
 
       <div className="p-4 rounded-xl bg-[#fafbf8] border border-[#f5f5f4] space-y-2 text-xs sm:text-sm">
@@ -91,9 +91,8 @@ export default function DailyClosingForm({ expectedCash, onSave, canSave = true,
         disabled={cashCounted === '' || !canSave || correctionRequired && !correctionReason.trim()}
         onClick={() => onSave({ actual: Number(cashCounted), expected: expectedAfterDeposit, difference, note, correctionReason })}
       >
-        {existingRecord ? 'Update daily closing' : 'Save daily closing'}
+        {existingRecord ? 'Update cash count' : 'Save cash count'}
       </button>
-      {!canSave && <p className="text-xs text-amber-800" role="status">A complete monthly stock review is required before this closing can be saved.</p>}
     </section>
   )
 }

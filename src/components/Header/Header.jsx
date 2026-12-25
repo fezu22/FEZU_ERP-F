@@ -19,7 +19,7 @@ export default function Header({ onMenuClick, onSignOut, onViewAllNotifications,
         <span className="hidden sm:grid w-9 h-9 place-items-center rounded-xl bg-[#ea580c] text-white font-black text-sm select-none">FC</span>
         <div className="flex flex-col">
           <strong className="text-[#1c1917] text-lg sm:text-xl lg:text-2xl font-bold leading-tight tracking-tight">
-            Fazal Clothes
+            <span data-no-translate>Fazal Clothes</span>
           </strong>
           <span className="text-[#78716c] text-[10px] sm:text-[11px] font-medium leading-tight">Fezu ERP</span>
         </div>
@@ -44,7 +44,7 @@ export default function Header({ onMenuClick, onSignOut, onViewAllNotifications,
           {initials}
         </div>
         <div className="hidden sm:flex flex-col gap-0.5 min-w-0">
-          <strong className="text-[#1c1917] text-sm font-bold leading-none truncate max-w-[140px]">{user?.name}</strong>
+          <strong data-no-translate className="text-[#1c1917] text-sm font-bold leading-none truncate max-w-[140px]">{user?.name}</strong>
           <span className="text-[#78716c] text-[11px] leading-none capitalize">{user?.role || 'staff'}</span>
         </div>
         <button type="button" onClick={onSignOut} className="ml-1 px-3 h-9 rounded-lg border border-[#e7e5e4] text-xs font-semibold text-[#57534e] hover:bg-[#fafaf9] hover:border-[#d6d3d1] transition-all whitespace-nowrap">Sign out</button>

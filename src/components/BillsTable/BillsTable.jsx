@@ -32,6 +32,7 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
           <thead className="bg-[#fafaf9] border-b border-[#e7e5e4] text-[#78716c] uppercase text-[11px] font-bold tracking-wider">
             <tr>
               <th className="px-4 sm:px-6 py-3.5">Bill</th>
+              <th className="px-4 sm:px-6 py-3.5">Pad No.</th>
               <th className="px-4 sm:px-6 py-3.5">Customer</th>
               <th className="px-4 sm:px-6 py-3.5">Date</th>
               <th className="px-4 sm:px-6 py-3.5">Total</th>
@@ -49,9 +50,10 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
                   <th scope="row" className="px-4 sm:px-6 py-4 font-bold text-[#1c1917] whitespace-nowrap">
                     {bill.number}
                   </th>
-                  <td className="px-4 sm:px-6 py-4 font-medium">{bill.customer}</td>
-                  <td className="px-4 sm:px-6 py-4 text-[#78716c]">{bill.date}</td>
-                  <td className="px-4 sm:px-6 py-4 font-semibold text-[#1c1917]">
+                  <td className="px-4 sm:px-6 py-4 font-medium whitespace-nowrap" data-no-translate>{bill.padInvoiceNumber || bill.paidInvoiceNumber || '—'}</td>
+                  <td className="px-4 sm:px-6 py-4 font-medium" data-no-translate>{bill.customer}</td>
+                  <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-[#78716c]">{bill.date}</td>
+                  <td className="px-4 sm:px-6 py-4 whitespace-nowrap font-semibold text-[#1c1917]">
                     Rs. {Math.round(Number(bill.total || 0)).toLocaleString()}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#ea580c] font-medium">
@@ -95,7 +97,7 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
               ))
             ) : (
               <tr>
-                <td colSpan="9" className="px-4 sm:px-6 py-10 text-center text-[#78716c]">
+                <td colSpan="10" className="px-4 sm:px-6 py-10 text-center text-[#78716c]">
                   No bills match this search.
                 </td>
               </tr>

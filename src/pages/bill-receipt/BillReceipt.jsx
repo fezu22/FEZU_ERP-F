@@ -123,9 +123,11 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         .action-bar .print-btn { background:#ea580c; color:#fff; border-color:#ea580c; }
         @media (max-width:700px) { .invoice-page{padding:18px 14px}.brand-name{font-size:18px}.invoice-number{font-size:12px}.customer-left,.customer-right{font-size:11px}.invoice-table{font-size:10px} }
         @media print {
-          body * { visibility:hidden !important; }
-          #invoice-receipt, #invoice-receipt * { visibility:visible !important; }
-          #invoice-receipt { position:absolute; left:0; top:0; width:100%; max-width:none; margin:0; }
+          /* Only the receipt takes up room, so a short bill is one sheet and a long one continues. */
+          html, body, body *:has(#invoice-receipt) { display:block !important; position:static !important; width:auto !important; max-width:none !important; height:auto !important; min-height:0 !important; max-height:none !important; margin:0 !important; padding:0 !important; border:0 !important; overflow:visible !important; transform:none !important; background:#fff !important; box-shadow:none !important; backdrop-filter:none !important; }
+          body *:not(:has(#invoice-receipt)):not(#invoice-receipt):not(#invoice-receipt *) { display:none !important; }
+          #invoice-receipt { width:100%; max-width:none; margin:0; }
+          .remaining, .signature, .thanks { white-space:nowrap; }
           .receipt-controls,.action-bar { display:none !important; }
           .invoice-page { padding:0; width:100%; }
           .invoice-page { orphans:3; widows:3; }
@@ -140,10 +142,10 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
           .cheque-details { font-size:15px; }
           .cheque-details-title { font-size:16px; }
           .cheque-table th,.cheque-table td { padding:3px 4px; }
-          .remaining { font-size:24px; }
+          .remaining { font-size:21px; }
           .invoice-footer { font-size:17px; }
           .signature { font-size:22px; }
-          .thanks { font-size:16px; }
+          .thanks { font-size:13px; }
           .inv-top { min-height:44px; }
           .company-rule { margin-top:4px; }
           .company-contact { padding:4px 4px 3px; line-height:1.35; }
@@ -173,7 +175,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         <header>
           <div className="inv-top">
             <div className="brand">
-              <div className="brand-name">{shopName}</div>
+              <div className="brand-name" data-no-translate>{shopName}</div>
               <div className="since">Fezu ERP</div>
             </div>
             <div className="invoice-number">
@@ -190,7 +192,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
 
         <section className="customer-block">
           <div className="customer-left">
-            <div>C.Name: <strong>{customer.name || bill.customer || '—'}</strong></div>
+            <div>C.Name: <strong data-no-translate>{customer.name || bill.customer || '—'}</strong></div>
             <div>Contact: {customer.phone || '—'}</div>
             <div>Address: {[customer.address, customer.city].filter(Boolean).join(', ') || '—'}</div>
           </div>
@@ -206,7 +208,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
               {rows.map((item, index) => (
                 <tr key={item.id || index}>
                   <td className="sr">{index + 1}</td>
-                  <td className="item">{articleFor(item)}{(item.shade || item.colour || item.color || item.variant || item.description) ? ` ${item.shade || item.colour || item.color || item.variant || item.description}` : ''}{item.productType === 'tan' ? <small className="block">{item.tanType} · {item.batchNumber}</small> : null}</td>
+                  <td className="item" data-no-translate>{articleFor(item)}{(item.shade || item.colour || item.color || item.variant || item.description) ? ` ${item.shade || item.colour || item.color || item.variant || item.description}` : ''}{item.productType === 'tan' ? <small className="block">{item.tanType} · {item.batchNumber}</small> : null}</td>
                   <td className="qty">{Math.abs(num(item.quantity))}{item.productType === 'tan' ? ' Tan' : ''}{item.productType === 'tan' ? <small className="block">{item.metersPerTan} m / Tan</small> : null}</td>
                   <td className="amount">{plainMoney(item.lineTotal ?? num(item.quantity) * num(item.price ?? item.unitPrice) * (item.productType === 'tan' ? num(item.metersPerTan) : 1))}</td>
                 </tr>

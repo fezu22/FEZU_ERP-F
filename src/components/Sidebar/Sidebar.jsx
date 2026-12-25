@@ -20,7 +20,7 @@ const pageForLabel = {
   'Defects & claims': 'claims',
   'Cheque register': 'cheques',
   'Shop expenses': 'expenses',
-  'Daily closing': 'closing',
+  'Daily cash': 'closing',
   Overview: 'reports',
   Settings: 'settings',
 }
@@ -40,7 +40,7 @@ const urduLabels = {
   'New customer': '\u0646\u06cc\u0627 \u06af\u0627\u06c1\u06a9',
   'Cheque register': '\u0686\u06cc\u06a9 \u0631\u062c\u0633\u0679\u0631',
   'Shop expenses': '\u062f\u06a9\u0627\u0646 \u06a9\u06d2 \u0627\u062e\u0631\u0627\u062c\u0627\u062a',
-  'Daily closing': '\u0631\u0648\u0632\u0627\u0646\u06c1 \u0628\u0646\u062f\u0634',
+  'Daily cash': 'روزانہ نقدی',
   Settings: '\u0633\u06cc\u0679\u0646\u06af\u0632',
 }
 
@@ -84,7 +84,7 @@ const permissionByLabel = {
   'Customer khata': 'customers',
   'Cheque register': 'cheques',
   'Shop expenses': 'finance',
-  'Daily closing': 'dailyClosing',
+  'Daily cash': 'dailyClosing',
   Overview: 'reports',
   Settings: 'settings',
 }

@@ -4,6 +4,8 @@ import { returnRefundAmount } from '../../data/inputValidation.js'
 import { useEffect, useRef, useState } from 'react'
 import CustomerInvoice from '../../components/CustomerInvoice/CustomerInvoice.jsx'
 import CurrentCart from '../../components/CurrentCart/CurrentCart.jsx'
+import CreditCustomerDialog from '../../components/CreditCustomerDialog/CreditCustomerDialog.jsx'
+import { isUsablePhone } from '../../data/customerSuggestions.js'
 import AddItem from '../../components/AddItem/AddItem.jsx'
 import Payment from '../../components/Payment/Payment.jsx'
 import { calculatePaymentSummary } from '../../data/paymentCalculations.js'
@@ -48,29 +50,33 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
   const [paymentMethod, setPaymentMethod] = useState(() => paymentMethodForDraft(draft))
   const [saleMessage, setSaleMessage] = useState('')
   const [paidInvoiceNumber, setPaidInvoiceNumber] = useState(() => draft?.padInvoiceNumber ?? draft?.paidInvoiceNumber ?? '')
-  const [customerName, setCustomerName] = useState(() => draft?.walkInCustomerDetails?.name ?? draft?.customerDetails?.name ?? draft?.customer ?? '')
+  const [customerName, setCustomerName] = useState(() => draft?.walkInCustomerDetails?.name ?? draft?.customerDetails?.name ?? draft?.customerName ?? draft?.customer ?? '')
   const [phone, setPhone] = useState(() => draft?.customerPhone ?? '')
   const [address, setAddress] = useState(() => draft?.customerAddress ?? '')
   const [saving, setSaving] = useState(false)
+  // Empty means today, so a page left open overnight does not keep yesterday's date.
+  const [chosenDate, setChosenDate] = useState(() => editingBillId ? initialDraft?.date || '' : initialDraft ? '' : draft?.saleDate || '')
+  const saleDate = chosenDate || businessDate
+  const [creditBill, setCreditBill] = useState(null)
   const [pricingMode, setPricingMode] = useState('unit')
   const savingRef = useRef(false)
   const idempotencyRef = useRef(null)
   const sectionEnterRef = useRef(null)
   const saleRootRef = useRef(null)
   const draftTimerRef = useRef(null)
-  const filledCustomerRef = useRef(draft && !initialDraft ? selectedCustomerId : null)
+  const filledCustomerRef = useRef(draft && !initialDraft ? draft.customerId || 'walk-in' : null)
 
   useEffect(() => {
     if (editingBillId || !draftKey) return
     clearTimeout(draftTimerRef.current)
     draftTimerRef.current = setTimeout(() => {
-      const hasContent = items.length > 0 || discount || payments.cash || payments.bank || payments.cheque || (selectedCustomerId && selectedCustomerId !== 'walk-in')
+      const hasContent = items.length > 0 || discount || payments.cash || payments.bank || payments.cheque || customerName.trim() || phone.trim() || address.trim() || paidInvoiceNumber.trim() || (selectedCustomerId && selectedCustomerId !== 'walk-in')
       if (hasContent) {
         try {
           localStorage.setItem(`katasys-draft-${draftKey}`, JSON.stringify({
             items, discount, payments: { cash: payments.cash, bank: payments.bank, cheque: payments.cheque, bankDetails, chequeDetails },
             cheques, paymentMethod, refundType, padInvoiceNumber: paidInvoiceNumber,
-            customerId: selectedCustomerId, customerPhone: phone, customerAddress: address, customerName,
+            customerId: selectedCustomerId, customerPhone: phone, customerAddress: address, customerName, saleDate: chosenDate,
           }))
         } catch {}
       } else {
@@ -79,7 +85,12 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       onDraftChange?.(draftKey, hasContent)
     }, 600)
     return () => clearTimeout(draftTimerRef.current)
-  }, [items, discount, payments, cheques, bankDetails, chequeDetails, paymentMethod, refundType, paidInvoiceNumber, selectedCustomerId, phone, address, customerName, draftKey, editingBillId])
+  }, [items, discount, payments, cheques, bankDetails, chequeDetails, paymentMethod, refundType, paidInvoiceNumber, selectedCustomerId, phone, address, customerName, chosenDate, draftKey, editingBillId])
+
+  // A tab's draft brings its own customer back.
+  useEffect(() => {
+    if (!initialDraft && draftKey) onCustomerChange(draft?.customerId || selectedCustomerId || 'walk-in')
+  }, [])
 
   useEffect(() => {
     const focusCustomer = () => {
@@ -289,6 +300,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     setCustomerName('')
     setPhone('')
     setAddress('')
+    setChosenDate('')
     onCustomerChange('walk-in')
   }
 
@@ -397,8 +409,9 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     discountField?.select?.()
   }
 
-  const saveBill = async (bill) => {
+  const saveBill = async (bill, creditCustomer = null) => {
     if (savingRef.current) return
+    if (saleDate > businessDate) { setSaleMessage('The bill date cannot be in the future.'); return }
     const currentStock = refreshCartStock(items, products, restoredSaleItems)
     const changedPrices = currentStock.filter((item) => item.stockPriceChanged)
     if (changedPrices.length) {
@@ -425,25 +438,33 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       setSaleMessage('Each cheque needs a number, bank, issue date and positive amount. Cheque amounts must match the cheque total.')
       return
     }
+    const selectedCustomer = creditCustomer?.customer || customers.find((customer) => customer.id === selectedCustomerId)
+    const billPhone = (creditCustomer?.phone || phone).trim()
+    const billName = selectedCustomer?.name || (creditCustomer?.name || customerName).trim()
+    if (paymentSummary.uncoveredBalance > 0 && (!billName || /^walk-?in customer$/i.test(billName) || !isUsablePhone(billPhone || selectedCustomer?.phone))) {
+      setCreditBill({ bill, due: paymentSummary.uncoveredBalance })
+      return
+    }
     savingRef.current = true
     setSaving(true)
+    setSaleMessage('')
     try {
-      const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId)
       const chequeRows = paymentSummary.cheque > 0 ? activeCheques.map(({ number, bank, amount, issued, expectedClearanceDate }) => ({ number: number.trim(), bank: bank.trim(), amount: Number(amount), issued, expectedClearanceDate: expectedClearanceDate || '' })) : []
-      const signature = JSON.stringify({ bill, refundType, payments, cheques: chequeRows, bankDetails, customerId: selectedCustomerId })
+      const signature = JSON.stringify({ bill, refundType, payments, cheques: chequeRows, bankDetails, customerId: selectedCustomer?.id || null, billName, billPhone, address, saleDate })
       if (idempotencyRef.current?.signature !== signature) {
         idempotencyRef.current = {
           signature,
           key: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
         }
       }
-      const isWalkIn = selectedCustomerId === 'walk-in' || (!selectedCustomer && !selectedCustomerId)
-      const savedCustomerName = selectedCustomer?.name || customerName.trim() || 'Walk-in customer'
-      const walkInCustomerDetails = isWalkIn ? { name: savedCustomerName, phone: phone.trim(), address: address.trim() } : null
-      const saved = await onSaveBill({ ...bill, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), customerId: isWalkIn ? null : selectedCustomerId, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: phone, customerAddress: address })
+      const savedCustomerName = billName || 'Walk-in customer'
+      const walkInCustomerDetails = selectedCustomer ? null : { name: savedCustomerName, phone: billPhone, address: address.trim() }
+      const saved = await onSaveBill({ ...bill, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), date: saleDate, customerId: selectedCustomer?.id || null, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: billPhone, customerAddress: address.trim() })
       if (!saved) return
+      setCreditBill(null)
       finishBill()
     } catch (error) {
+      setCreditBill(null)
       setSaleMessage(error.message || 'Could not save this sale.')
     } finally {
       savingRef.current = false
@@ -456,7 +477,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     savingRef.current = true
     setSaving(true)
     try {
-      const held = await onHoldBill({ items, discount: normalizedDiscount, total, payments, chequeDetails, cheques, bankDetails, paymentMethod, refundType, customerId: selectedCustomerId, kind })
+      const held = await onHoldBill({ items, discount: normalizedDiscount, total, payments, chequeDetails, cheques, bankDetails, paymentMethod, refundType, customerId: selectedCustomerId, customer: customerName.trim(), customerPhone: phone.trim(), customerAddress: address.trim(), padInvoiceNumber: paidInvoiceNumber.trim(), kind })
       if (!held) return
       setSaleMessage('Bill held.')
       finishBill()
@@ -489,9 +510,10 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
             Search <span className="text-[#9aa19b]">→</span> Enter <span className="text-[#9aa19b]">→</span> quantity <span className="text-[#9aa19b]">→</span> Enter <span className="text-[#9aa19b]">→</span> price <span className="text-[#9aa19b]">→</span> Enter
           </p>
         </div>
-        <div className="px-3.5 py-1.5 rounded-full border border-[#e7e5e4] bg-white text-[#57534e] text-xs sm:text-sm font-medium shadow-xs select-none">
-          Draft · {businessDate}
-        </div>
+        <label className={`flex items-center gap-3 rounded-xl border px-3.5 py-2 text-sm font-semibold shadow-xs ${saleDate !== businessDate ? 'border-[#ea580c] bg-[#fff7ed] text-[#9a3412]' : 'border-[#e7e5e4] bg-white text-[#1c1917]'}`}>
+          <span>Bill date <span dir="rtl">بل کی تاریخ</span></span>
+          <input id="sale-date" type="date" max={businessDate} value={saleDate} onChange={(event) => setChosenDate(event.target.value === businessDate ? '' : event.target.value)} className="h-9 rounded-lg border border-[#e7e5e4] bg-white px-2 text-sm font-medium text-[#1c1917] focus:border-[#ea580c] focus:outline-none" />
+        </label>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_420px] 2xl:grid-cols-[1fr_460px] gap-6 lg:gap-8 items-start">
@@ -499,6 +521,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
           <div data-sale-step="customer">
           <CustomerInvoice
             customers={customers}
+            bills={bills}
             selectedCustomerId={selectedCustomerId}
             customerName={customerName}
             onCustomerNameChange={handleCustomerNameChange}
@@ -564,6 +587,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
           />
         </div>
       </div>
+      {creditBill && <CreditCustomerDialog due={creditBill.due} name={customers.find((entry) => entry.id === selectedCustomerId)?.name || customerName} nameLocked={customers.some((entry) => entry.id === selectedCustomerId)} phone={phone} customers={customers} saving={saving} onCancel={() => setCreditBill(null)} onConfirm={(creditCustomer) => { setPhone(creditCustomer.phone); saveBill(creditBill.bill, creditCustomer) }} />}
     </main>
   )
 }

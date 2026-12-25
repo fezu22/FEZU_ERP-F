@@ -605,10 +605,25 @@ function legacyHeldItemMatches(products, item, product) {
   return matches.length === 1 && matches[0].id === product.id
 }
 
-export function calculateDailyClosing(database, date) {
+// Cash carries over from the last count, so nobody has to open the day.
+export function openingCashFor(database, date) {
+  const records = (database.dailyClosings || []).filter((entry) => entry.type === 'opening' || entry.type === 'closing')
+  const own = records.find((entry) => entry.type === 'opening' && String(entry.date).slice(0, 10) === date)
+  if (own) return Number(own.amount || 0)
+  const last = records.filter((entry) => String(entry.date).slice(0, 10) < date)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (a.type === 'closing' ? -1 : 1))[0]
+  if (!last) return 0
+  const start = String(last.date).slice(0, 10)
+  const days = new Set([...database.sales, ...database.payments, ...(database.expenses || []), ...(database.financeEntries || []), ...(database.bankTransactions || [])].map((entry) => String(entry.date || '').slice(0, 10)).filter((day) => day > start && day < date))
+  let cash = last.type === 'closing' ? Number(last.counted ?? last.amount ?? 0) : calculateDailyClosing(database, start, Number(last.amount || 0)).expectedCash
+  for (const day of [...days].sort()) cash = calculateDailyClosing(database, day, cash).expectedCash
+  return cash
+}
+
+export function calculateDailyClosing(database, date, carriedCash = null) {
   const dateOnly = (value) => String(value || '').slice(0, 10)
   const sameDate = (entry) => dateOnly(entry.date) === date
-  const opening = database.dailyClosings.find((entry) => entry.type === 'opening' && sameDate(entry))?.amount || 0
+  const opening = carriedCash ?? openingCashFor(database, date)
   const sumPayment = (predicate) => database.payments.filter((entry) => sameDate(entry) && predicate(entry)).reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
   const salesOnDate = database.sales.filter((sale) => dateOnly(sale.date) === date)
   const salePaymentTotal = (method) => salesOnDate.reduce((sum, sale) => {
@@ -751,7 +766,7 @@ export function calculateAccountLedger(database, accountType, accountId) {
     ...(isCustomer
       ? database.sales.filter((sale) => sale.customerId === account.id).map((sale) => ({ id: sale.id, date: sale.date, title: `Sale ${sale.number || ''}`.trim(), amount: Number(sale.total || 0), direction: 'debit' }))
       : database.purchases.filter((purchase) => purchase.supplierId === account.id).map((purchase) => ({ id: purchase.id, date: purchase.date, title: `Stock purchase · ${receivingLabel(purchase)}`, batchNumber: receivingLabel(purchase), amount: Number(purchase.total || 0), direction: 'debit' }))),
-    ...database.payments.filter((payment) => payment[isCustomer ? 'customerId' : 'supplierId'] === account.id).map((payment) => ({ id: payment.id, date: payment.date, title: payment.note || `${payment.method} ${payment.type === 'cheque-reversal' ? 'returned' : 'payment'}`, amount: Number(payment.amount || 0), direction: payment.type === 'cheque-reversal' ? 'debit' : 'credit' })),
+    ...database.payments.filter((payment) => payment[isCustomer ? 'customerId' : 'supplierId'] === account.id).map((payment) => ({ id: payment.id, date: payment.date, title: payment.note || `${payment.method} ${payment.type === 'cheque-reversal' ? 'returned' : 'payment'}`, amount: Number(payment.amount || 0), direction: payment.type === 'cheque-reversal' ? 'debit' : payment.type === 'customer-refund' ? 'memo' : 'credit' })),
     ...(isCustomer ? (database.accountAdjustments || []).filter((entry) => entry.customerId === account.id).map((entry) => ({ id: entry.id, date: entry.date, title: entry.direction === 'debit' ? 'Balance increased' : 'Balance reduced', reason: entry.reason, note: entry.reason, amount: Number(entry.amount || 0), direction: entry.direction })) : []),
     ...(isCustomer
       ? database.returns.filter((entry) => entry.customerId === account.id && entry.refundType !== 'sale-adjustment').map((entry) => ({ id: entry.id, date: entry.date, title: entry.refundType === 'cash' ? `Cash refund · ${entry.itemName}` : `Khata return · ${entry.itemName}`, amount: Number(entry.amount || 0), direction: entry.refundType === 'cash' ? 'memo' : 'credit' }))

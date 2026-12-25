@@ -12,7 +12,6 @@ import Sidebar from './src/components/Sidebar/Sidebar.jsx'
 import SignIn from './src/components/SignIn/SignIn.jsx'
 import { createEmptyDatabase } from './src/data/businessLogic.js'
 import { getSaleDayStatus } from './src/data/saleDayStatus.js'
-import SaleAccessGate from './src/components/SaleAccessGate/SaleAccessGate.jsx'
 import { useDocumentLanguage } from './src/i18n/urdu.js'
 import { createTripleRightShortcut, navigationReturnTarget } from './src/keyboard/sidebarNavigation.js'
 import { runSingleFlight } from './src/keyboard/singleFlight.js'
@@ -118,8 +117,7 @@ export default function App() {
     try { return localStorage.getItem('katasys-active-tab') || 'tab-1' } catch { return 'tab-1' }
   })
   const [serverSaleDayStatus, setServerSaleDayStatus] = useState(null)
-  const [dailyClosingInitialTab, setDailyClosingInitialTab] = useState('overview')
-  const [openingRedirectToSale, setOpeningRedirectToSale] = useState(false)
+  const [saleRevision, setSaleRevision] = useState(0)
   const menuButtonRef = useRef(null)
   const navigationOpenerRef = useRef(null)
   const pendingMutationRef = useRef(new Set())
@@ -225,7 +223,7 @@ export default function App() {
   const savedBills = database.sales || []
   const heldBills = database.heldOrders || []
   const branchId = user?.branchId || database.business?.branchId || 'default'
-  const saleDay = { ...(serverSaleDayStatus || getSaleDayStatus(database, { branchId })), canCreateSale: true }
+  const saleDay = serverSaleDayStatus || getSaleDayStatus(database, { branchId })
   const activePage = currentPage === 'notifications' ? currentPage : can(pagePermissions[currentPage])
     ? currentPage
     : pageOrder.find((page) => can(pagePermissions[page])) || 'new-sale'
@@ -357,12 +355,13 @@ export default function App() {
   }
 
   const navigateTo = (page) => {
-    const pages = { 'New sale': 'new-sale', 'New customer': 'new-customer', 'Bills & receipts': 'bills', 'Customer Returns': 'returns', 'Orders & held bills': 'orders', 'Stock & products': 'stock', 'Receive stock': 'receive', 'Supplier return history': 'supplier-returns', 'Defects & claims': 'claims', Suppliers: 'suppliers', 'Customer khata': 'khata', 'Cheque register': 'cheques', 'Shop expenses': 'expenses', 'Daily closing': 'closing', Overview: 'reports', Reports: 'reports', Settings: 'settings' }
+    const pages = { 'New sale': 'new-sale', 'New customer': 'new-customer', 'Bills & receipts': 'bills', 'Customer Returns': 'returns', 'Orders & held bills': 'orders', 'Stock & products': 'stock', 'Receive stock': 'receive', 'Supplier return history': 'supplier-returns', 'Defects & claims': 'claims', Suppliers: 'suppliers', 'Customer khata': 'khata', 'Cheque register': 'cheques', 'Shop expenses': 'expenses', 'Daily cash': 'closing', Overview: 'reports', Reports: 'reports', Settings: 'settings' }
     const nextPage = pages[page] || page || 'new-sale'
     // A failed save left its message in the banner above every page. Moving to another
     // screen means the user has left that attempt behind, so the warning goes with it.
     setOperationError('')
-    if (nextPage === 'closing') setDailyClosingInitialTab('overview')
+    // Leaving a bill that was opened for editing drops it, so New sale always starts empty.
+    if (editingBillId) { setEditingBillId(null); setResumeDraft(null); setSelectedCustomerId('walk-in') }
     if (nextPage === 'khata') setCustomerKhataTab('accounts')
     setCurrentPage(nextPage)
     setSidebarOpen(false)
@@ -377,6 +376,10 @@ export default function App() {
   }
 
   const showInvoice = async (sale, returnPage = 'bills') => {
+    // The saved bill goes up at once. The full receipt replaces it when it arrives.
+    setCurrentReceipt({ ...sale, cheques: database.cheques.filter((entry) => entry.referenceId === sale.id) })
+    setReceiptReturnPage(returnPage)
+    setCurrentPage('bill-receipt')
     try {
       const invoice = await apiRequest(`sales/${sale.id}/invoice`, { token, cache: 'no-store' })
       const receiptCheques = [
@@ -385,7 +388,7 @@ export default function App() {
         ...(sale.cheques || []),
         ...database.cheques.filter((entry) => entry.referenceId === invoice.sale.id),
       ].filter((entry, index, all) => all.findIndex((candidate) => candidate.id ? candidate.id === entry.id : candidate.number === entry.number && candidate.bank === entry.bank && Number(candidate.amount) === Number(entry.amount)) === index)
-      setCurrentReceipt({
+      setCurrentReceipt((shown) => shown?.id !== sale.id ? shown : {
         ...invoice.sale,
         payments: {
           ...sale.payments,
@@ -400,20 +403,28 @@ export default function App() {
       })
     } catch (error) {
       setOperationError(error.message)
-      setCurrentReceipt({ ...sale, cheques: database.cheques.filter((entry) => entry.referenceId === sale.id) })
     }
-    setReceiptReturnPage(returnPage)
-    setCurrentPage('bill-receipt')
+  }
+
+  // Empties the bill form for the next customer.
+  const startNextBill = () => {
+    if (!editingBillId) {
+      try { localStorage.removeItem(`katasys-draft-${activeTabId}`) } catch {}
+      handleDraftChange(activeTabId, false)
+    }
+    setEditingBillId(null)
+    setResumeDraft(null)
+    setSelectedCustomerId('walk-in')
+    setSaleRevision((value) => value + 1)
   }
 
   const saveBill = async (bill) => {
     if (editingBillId) {
-      const saved = await mutate(`sales/${editingBillId}`, { method: 'PATCH', body: { paymentPromises: bill.paymentPromises, customerId: bill.customerId, items: bill.items.map((item) => ({ lineId: item.lineId, productId: item.productId, bulkItem: item.bulkItem, code: item.code, name: item.name, quantity: item.quantity, price: item.price })), discount: bill.discount, payments: { cash: bill.payments?.cash, bank: bill.payments?.bank ?? bill.payments?.bankTransfer, cheque: bill.payments?.cheque }, bankDetails: bill.bankDetails, cheque: bill.cheque, padInvoiceNumber: bill.padInvoiceNumber, customerPhone: bill.customerPhone, customerAddress: bill.customerAddress }, refresh: false })
+      const saved = await mutate(`sales/${editingBillId}`, { method: 'PATCH', body: { paymentPromises: bill.paymentPromises, customerId: bill.customerId, items: bill.items.map((item) => ({ lineId: item.lineId, productId: item.productId, bulkItem: item.bulkItem, code: item.code, name: item.name, quantity: item.quantity, price: item.price })), discount: bill.discount, payments: { cash: bill.payments?.cash, bank: bill.payments?.bank ?? bill.payments?.bankTransfer, cheque: bill.payments?.cheque }, bankDetails: bill.bankDetails, cheque: bill.cheque, padInvoiceNumber: bill.padInvoiceNumber, customer: bill.customer, date: bill.date, customerPhone: bill.customerPhone, customerAddress: bill.customerAddress }, refresh: false })
       if (!saved) return null
       refreshWorkspaceInBackground(token)
-      setEditingBillId(null)
-      setResumeDraft(null)
-      await showInvoice(saved, 'bills')
+      startNextBill()
+      showInvoice(saved, 'bills')
       return saved
     }
     const saved = await mutate('sales', { body: bill, refresh: false })
@@ -421,7 +432,8 @@ export default function App() {
     // The receipt is printed from what the server sent back, so the bill can go up on screen
     // at once while the rest of the workspace catches up behind it.
     refreshWorkspaceInBackground(token)
-    await showInvoice(saved, 'new-sale')
+    startNextBill()
+    showInvoice(saved, 'new-sale')
     return saved
   }
 
@@ -433,23 +445,13 @@ export default function App() {
     setCurrentPage('new-sale')
   }
 
-  const openDailyOpening = () => {
-    setDailyClosingInitialTab('opening')
-    setCurrentPage('closing')
-  }
-
   const saveDailyRecord = async (record) => {
     let saved
     try {
       saved = await mutate('finance/daily-closing', { body: record, throwOnError: true })
     } catch (error) {
-      await Swal.fire({ icon: 'error', title: 'Daily closing blocked', text: error.message, confirmButtonText: 'OK', confirmButtonColor: '#ea580c' })
+      await Swal.fire({ icon: 'error', title: 'Could not save', text: error.message, confirmButtonText: 'OK', confirmButtonColor: '#ea580c' })
       return null
-    }
-    if (saved && record.type === 'opening' && openingRedirectToSale) {
-      setOpeningRedirectToSale(false)
-      setDailyClosingInitialTab('overview')
-      setCurrentPage('new-sale')
     }
     return saved
   }
@@ -534,7 +536,7 @@ export default function App() {
       : activePage === 'bill-receipt' && currentReceipt ? <BillReceipt bill={currentReceipt} products={database.products} onClose={() => navigateTo(receiptReturnPage)} />
       : activePage === 'new-customer' ? <NewCustomer onCancel={() => setCurrentPage(customerReturnPage)} onSave={saveCustomer} />
       : activePage === 'bills' ? <BillsReceipts bills={savedBills} customers={customers} products={database.products} cheques={database.cheques} returns={database.returns || []} onNewSale={() => navigateTo('New sale')} onEditBill={editBill} onViewInvoice={(sale) => showInvoice(sale, 'bills')} onUpdateReceipt={(id, details) => mutate(`sales/${id}/receipt`, { method: 'PATCH', body: details, throwOnError: true })} onUpdateBill={(id, details) => mutate(`sales/${id}`, { method: 'PATCH', body: details, throwOnError: true })} />
-      : activePage === 'returns' ? <CustomerReturns bills={savedBills} customers={customers} returns={database.returns} onReturnProcessed={(input) => mutate('returns/customers', { body: input })} />
+      : activePage === 'returns' ? <CustomerReturns bills={savedBills} customers={customers} returns={database.returns} onReturnProcessed={(input) => mutate('returns/customers', { body: input, throwOnError: true })} />
       : activePage === 'orders' ? <OrdersHeld bills={heldBills} customers={customers} onResume={async (bill) => { const resumed = await mutate(`orders/${bill.id}/resume`); if (resumed) { setResumeDraft(resumed); setCurrentPage('new-sale') } }} onDiscard={(id) => mutate(`orders/${id}/cancel`)} onDeliver={(id, delivery) => mutate(`orders/${id}/deliver`, { body: delivery })} onComplete={async (bill) => { const sale = await mutate(`orders/${bill.id}/complete`); if (sale?.id) await showInvoice(sale, 'orders') }} />
       : activePage === 'stock' ? <StockProducts products={database.products} suppliers={suppliers} onReceiveStock={() => navigateTo('Receive stock')} onSaveAudit={saveStockAudit} onAddDefectiveStock={can('stock', 'edit') ? (input) => mutate('products/defective', { body: input, throwOnError: true }) : undefined} onUpdateProduct={can('stock', 'edit') ? updateStockProduct : undefined} onDeleteProduct={can('stock', 'delete') ? (id) => mutate(`products/${id}`, { method: 'DELETE', throwOnError: true }) : undefined} />
       : activePage === 'receive' ? <ReceiveStock suppliers={suppliers} products={database.products} purchases={database.purchases} cheques={database.cheques} onSave={saveDelivery} tanTypes={database.tanTypes || []} onAddTanType={(name) => mutate('purchases/tan-types', { body: { name }, throwOnError: true })} />
@@ -545,10 +547,9 @@ export default function App() {
       : activePage === 'khata' ? <CustomerKhata customers={database.customers} banks={database.bankAccounts || []} businessDate={saleDay.date || new Date().toISOString().slice(0, 10)} canEdit={can('customers', 'edit')} canDelete={can('customers', 'delete')} onUpdateCustomer={(id, changes) => mutate(`customers/${id}`, { method: 'PATCH', body: changes, throwOnError: true })} onDeleteCustomer={(id) => mutate(`customers/${id}`, { method: 'DELETE', throwOnError: true })} payments={database.payments} accountAdjustments={database.accountAdjustments || []} sales={savedBills} returns={database.returns} installments={database.installments} onNewCustomer={() => { setCustomerReturnPage('khata'); setCurrentPage('new-customer') }} onPayment={(payment) => mutate(`customers/${payment.accountId}/payments`, { body: payment, throwOnError: true })} onBalanceAdjustment={(input) => mutate(`customers/${input.accountId}/adjustments`, { body: input, throwOnError: true })} onBulkRecovery={(input) => mutate('customers/recovery/bulk', { body: input })} onInstallmentPayment={(id, payment) => mutate(`customers/installments/${id}/payments`, { body: payment })} onStatement={(id) => showStatement('customer', id)} activeTab={customerKhataTab} onTabChange={setCustomerKhataTab} />
       : activePage === 'cheques' ? <ChequeRegister cheques={database.cheques} customers={customers} suppliers={suppliers} banks={database.bankAccounts || []} onCreate={(cheque) => mutate('cheques', { body: cheque })} onReplace={(id, details) => mutate(`cheques/${id}/replace`, { body: details, throwOnError: true })} onSettleAndReplace={(id, details) => mutate(`cheques/${id}/settle-and-replace`, { body: details, throwOnError: true })} onStatusChange={(id, status, details) => changeStatus(`cheques/${id}/status`, status, details)} onUpdateDetails={(id, details) => mutate(`cheques/${id}/details`, { method: 'PATCH', body: details, throwOnError: true })} onDelete={(id) => mutate(`cheques/${id}`, { method: 'DELETE', throwOnError: true })} />
       : activePage === 'expenses' ? <ShopExpenses expenses={database.expenses} financeEntries={database.financeEntries} onCreate={(entry) => mutate('finance/entries', { body: entry })} />
-      : activePage === 'closing' ? <DailyClosing database={database} user={user} branchId={branchId} initialTab={dailyClosingInitialTab} onSave={saveDailyRecord} onDelete={(id) => mutate(`finance/daily-closing/${id}`, { method: 'DELETE' })} onReviewStock={() => navigateTo('stock')} onAddBank={(account) => mutate('finance/banks', { body: account })} onUpdateBank={(id, changes) => mutate(`finance/banks/${id}`, { method: 'PATCH', body: changes })} onSaveBankBalances={(input) => mutate('finance/banks/balances', { body: input })} onRecordBankTransaction={(id, transaction) => mutate(`finance/banks/${id}/transactions`, { body: transaction })} onCreateCheque={(cheque) => mutate('cheques', { body: cheque })} onUpdateChequeStatus={(id, status, details) => mutate(`cheques/${id}/status`, { method: 'PATCH', body: { status, ...details } })} onUpdateChequeDetails={(id, details) => mutate(`cheques/${id}/details`, { method: 'PATCH', body: details })} />
+      : activePage === 'closing' ? <DailyClosing database={database} user={user} branchId={branchId} onSave={saveDailyRecord} onDelete={(id) => mutate(`finance/daily-closing/${id}`, { method: 'DELETE' })} onAddBank={(account) => mutate('finance/banks', { body: account })} onUpdateBank={(id, changes) => mutate(`finance/banks/${id}`, { method: 'PATCH', body: changes })} onSaveBankBalances={(input) => mutate('finance/banks/balances', { body: input })} onRecordBankTransaction={(id, transaction) => mutate(`finance/banks/${id}/transactions`, { body: transaction })} onCreateCheque={(cheque) => mutate('cheques', { body: cheque })} onUpdateChequeStatus={(id, status, details) => mutate(`cheques/${id}/status`, { method: 'PATCH', body: { status, ...details } })} onUpdateChequeDetails={(id, details) => mutate(`cheques/${id}/details`, { method: 'PATCH', body: details })} />
       : activePage === 'reports' ? <Reports bills={savedBills} customers={customers} database={database} token={token} permissions={user.permissions} />
       : activePage === 'settings' ? <Settings backupData={database} products={database.products} settings={database.settings} token={token} currentUserId={user.id} language={language} canManageSettings={user.role === 'admin' || hasModuleView(user.permissions, 'settings')} canEditSettings={user.role === 'admin' || hasModulePermission(user.permissions, 'settings', 'edit')} canManageLanguage={user.role === 'admin'} canViewActivity={can('activityHistory')} canExportActivity={user.role === 'admin' || hasModulePermission(user.permissions, 'activityHistory', 'export')} onSaveLanguage={saveLanguage} onChangePassword={(passwords) => changePassword(token, passwords)} canBackup={user.role === 'admin' || user.permissions?.admin} onSaveSettings={(settings) => mutate('admin/settings', { method: 'PATCH', body: settings })} onImport={(backup) => mutate('admin/backup/restore', { body: { backup } })} />
-      : !editingBillId && !saleDay.canCreateSale ? <SaleAccessGate status={saleDay} onOpenDailyOpening={openDailyOpening} />
       : <>
           {!editingBillId && <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px 0', overflowX: 'auto', background: 'var(--bg-secondary, #f5f5f5)' }}>
             {saleTabs.map(tab => (
@@ -559,7 +560,7 @@ export default function App() {
             ))}
             <div onClick={addSaleTab} style={{ padding: '6px 10px', cursor: 'pointer', fontSize: 16, opacity: 0.5 }}>+</div>
           </div>}
-          <NewSale key={editingBillId || activeTabId} businessDate={saleDay.date} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} draftKey={editingBillId ? null : activeTabId} onDraftChange={handleDraftChange} />
+          <NewSale key={`${editingBillId || activeTabId}-${saleRevision}`} businessDate={saleDay.date} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} draftKey={editingBillId ? null : activeTabId} onDraftChange={handleDraftChange} />
         </>}
     </Suspense>
     </ErrorBoundary>

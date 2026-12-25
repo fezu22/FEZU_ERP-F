@@ -208,7 +208,7 @@ export default function BillsReceipts({ bills = [], customers = [], products = [
   const filteredBills = bills
     .map((bill) => ({ ...bill, customer: customerName(bill) }))
     .filter((bill) =>
-      `${bill.number} ${bill.customer} ${bill.customerPhone || ''} ${(bill.items || []).map((item) => `${item.code || ''} ${item.name || ''}`).join(' ')}`.toLowerCase().includes(query.toLowerCase()),
+      `${bill.number} ${bill.padInvoiceNumber || bill.paidInvoiceNumber || ''} ${bill.customer} ${bill.customerPhone || ''} ${(bill.items || []).map((item) => `${item.code || ''} ${item.name || ''}`).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()),
     )
     .filter((bill) => (!dateFrom || String(bill.date || '') >= dateFrom) && (!dateTo || String(bill.date || '') <= dateTo))
     .sort((a, b) => String(b.number || '').localeCompare(String(a.number || ''), undefined, { numeric: true, sensitivity: 'base' }) || String(b.date || '').localeCompare(String(a.date || '')))
@@ -245,12 +245,12 @@ export default function BillsReceipts({ bills = [], customers = [], products = [
 
       <div className="mb-6 flex flex-col gap-3 xl:flex-row xl:items-end">
         <label className="flex w-full max-w-md flex-col gap-1.5 text-xs font-semibold text-[#1c1917]">
-          Search bill number or customer
+          Search bill number, pad number or customer
         <input
           ref={searchRef}
           className="w-full max-w-md h-11 sm:h-12 px-4 rounded-xl border border-[#e7e5e4] bg-white text-[#1c1917] text-sm sm:text-base placeholder:text-[#7b857e] focus:outline-none focus:border-[#ea580c] focus:ring-3 focus:ring-[#ea580c]/15 shadow-xs"
           type="search"
-          placeholder="Search bill number or customer..."
+          placeholder="Bill number, pad number or customer"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
