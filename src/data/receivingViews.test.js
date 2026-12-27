@@ -248,8 +248,18 @@ test('receipt takes returned suits off below the sale total', () => {
     { name: 'Suits', bulkItem: true, quantity: 10, price: 750, lineTotal: 7500 },
     { name: 'Return · Suits', bulkItem: true, isReturn: true, quantity: 3, price: -1000 / 3, lineTotal: -1000 },
   ] } })
-  for (const expected of ['Total Suit</span><strong>10<', 'Return Suit</span><strong>−3<', 'Gross Total</span><strong>Rs. 7,500<', 'Return</span><strong>−Rs. 1,000<', 'Bill Total</span><strong>Rs. 6,000<']) assert.ok(html.includes(expected), expected)
+  for (const expected of ['Total Suit</span><strong>10<', 'Return Suit</span><strong>−3<', 'Total Amount</span><strong>Rs. 7,500<', 'Return</span><strong>−Rs. 1,000<', 'Bill Total</span><strong>Rs. 6,000<']) assert.ok(html.includes(expected), expected)
   assert.ok(html.indexOf('SUB TOTAL') < html.indexOf('Return · Suits'))
+})
+
+test('receipt adds the old khata to what is left of this bill', () => {
+  const html = render(BillReceipt, { bill: { number: 'INV-013', subtotal: 50000, total: 50000, paid: 20000, due: 30000, previousBalance: 21000, payments: { cash: 20000 }, items: [{ name: 'Suits', quantity: 10, price: 5000 }] } })
+  let from = 0
+  for (const expected of ['Total Amount</span><strong>Rs. 50,000<', 'Paid</span><strong>−Rs. 20,000<', 'Remaining</span><strong>Rs. 30,000<', 'Previous Khata</span><strong>+ Rs. 21,000<', 'Grand Total</span><span>Rs. 51,000<']) {
+    const at = html.replaceAll('<!-- -->', '').indexOf(expected, from)
+    assert.ok(at >= from, expected)
+    from = at
+  }
 })
 
 test('reopened invoice renders separately persisted cheque details after a workspace reload', async () => {

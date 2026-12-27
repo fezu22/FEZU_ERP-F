@@ -42,6 +42,8 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
   const paid = cash + bank + cheque
   const paymentRows = [['Cash', cash], ['Bank', bank], ['Cheque', cheque]].filter(([, amount]) => amount > 0)
   const due = num(bill.due ?? Math.max(0, total - paid))
+  // An uncleared cheque is still owed, so it is listed as a payment but not taken off here.
+  const settled = Math.max(0, total - due)
   const previousBalance = num(bill.previousBalance ?? bill.customerPreviousBalance ?? bill.openingBalance)
   const remaining = num(bill.totalRemaining ?? bill.remainingBalance ?? (previousBalance + due))
   const returnQty = returnRows.reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
@@ -106,6 +108,8 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         .invoice-table .subtotal-row td { height:30px; font-weight:700; border-bottom:2px solid #111; }
         .summary { display:grid; grid-template-columns:1fr 1.05fr; gap:12px; margin-top:10px; font-size:12px; }
         .summary-row { display:flex; justify-content:space-between; align-items:center; min-height:29px; border-bottom:1px solid #aaa; gap:12px; font-weight:500; }
+        .remaining span:last-child { white-space:nowrap; }
+        .bill-left { font-weight:700; border-bottom:2px solid #111; }
         .summary-row strong { font-weight:700; white-space:nowrap; }
         .cheque-details { margin-top:8px; border:1px solid #777; break-inside:avoid; page-break-inside:avoid; font-size:10px; }
         .cheque-details-title { padding:5px 7px; font-size:11px; font-weight:700; border-bottom:1px solid #777; }
@@ -139,7 +143,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
           .customer-left, .customer-right { font-size:21px; line-height:24px; }
           .invoice-table { font-size:18px; }
           .invoice-table th { font-size:17px; }
-          .summary { font-size:21px; }
+          .summary { font-size:18px; }
           .cheque-details { font-size:15px; }
           .cheque-details-title { font-size:16px; }
           .cheque-table th,.cheque-table td { padding:3px 4px; }
@@ -230,14 +234,14 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
             {paymentRows.length ? paymentRows.map(([method, amount]) => <div className="summary-row" key={method}><span>{method}</span><strong>Rs. {plainMoney(amount)}</strong></div>) : <div className="summary-row"><span>Paid</span><strong>Rs. {plainMoney(paid)}</strong></div>}
           </div>
           <div>
-            <div className="summary-row"><span>Gross Total</span><strong>Rs. {plainMoney(returnRows.length ? subtotal : total)}</strong></div>
-            <div className="summary-row"><span>Discount</span><strong>Rs. {plainMoney(discount)}</strong></div>
-            {returnRows.length > 0 && <>
-              <div className="summary-row"><span>Return</span><strong>−Rs. {plainMoney(returnTotal)}</strong></div>
-              <div className="summary-row"><span>Bill Total</span><strong>Rs. {plainMoney(total)}</strong></div>
-            </>}
-            <div className="summary-row"><span>Previous Balance</span><strong>Rs. {plainMoney(previousBalance)}</strong></div>
-            <div className="remaining"><span>Total Remaining</span><span>Rs. {plainMoney(remaining)}</span></div>
+            <div className="summary-row"><span>Total Amount</span><strong>Rs. {plainMoney(subtotal)}</strong></div>
+            {discount > 0 && <div className="summary-row"><span>Discount</span><strong>−Rs. {plainMoney(discount)}</strong></div>}
+            {returnRows.length > 0 && <div className="summary-row"><span>Return</span><strong>−Rs. {plainMoney(returnTotal)}</strong></div>}
+            {(discount > 0 || returnRows.length > 0) && <div className="summary-row"><span>Bill Total</span><strong>Rs. {plainMoney(total)}</strong></div>}
+            <div className="summary-row"><span>Paid</span><strong>{settled > 0 ? '−' : ''}Rs. {plainMoney(settled)}</strong></div>
+            <div className="summary-row bill-left"><span>Remaining</span><strong>Rs. {plainMoney(due)}</strong></div>
+            <div className="summary-row"><span>{previousBalance < 0 ? 'Khata Advance' : 'Previous Khata'}</span><strong>{previousBalance < 0 ? '−' : '+'} Rs. {plainMoney(Math.abs(previousBalance))}</strong></div>
+            <div className="remaining"><span>Grand Total</span><span>Rs. {plainMoney(remaining)}</span></div>
           </div>
         </section>
 

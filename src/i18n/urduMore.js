@@ -1297,4 +1297,8 @@ export const moreUrduMessages = {
   'Buy / Tan': 'خرید / تھان',
   'Sale / Tan': 'فروخت / تھان',
   'Can be returned': 'واپس ہو سکتے ہیں',
+  'Remaining': 'باقی',
+  'Previous Khata': 'پچھلا کھاتہ',
+  'Khata Advance': 'کھاتہ میں پیشگی',
+  'Grand Total': 'مجموعی کل',
 }
