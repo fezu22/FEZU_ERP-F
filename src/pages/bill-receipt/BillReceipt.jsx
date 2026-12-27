@@ -112,8 +112,8 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         .cheque-table { width:100%; border-collapse:collapse; }
         .cheque-table th,.cheque-table td { border:1px solid #888; padding:4px 5px; text-align:left; }
         .cheque-table th { font-weight:700; }
-        .footer-meta { position:fixed; left:10mm; right:10mm; bottom:6mm; z-index:5; display:flex; justify-content:space-between; align-items:center; gap:18px; padding:2px 0; background:#fff; font-size:8px; color:#555; }
-        .remaining { margin-top:5px; border:1.5px solid #555; min-height:42px; padding:0 9px; display:flex; align-items:center; justify-content:space-between; font-size:14px; font-weight:700; }
+        .footer-meta { margin-top:18px; display:flex; justify-content:space-between; align-items:center; gap:18px; padding:2px 0; background:#fff; font-size:8px; color:#555; }
+        .remaining { gap:10px; margin-top:5px; border:1.5px solid #555; min-height:42px; padding:0 9px; display:flex; align-items:center; justify-content:space-between; font-size:14px; font-weight:700; }
         .invoice-footer { margin-top:68px; border-top:2px solid #111; padding-top:24px; display:flex; justify-content:space-between; align-items:flex-end; font-size:11px; }
         .signature { display:flex; align-items:flex-end; gap:10px; font-weight:700; font-size:13px; }
         .signature-line { width:170px; border-bottom:1.5px solid #111; height:18px; }
@@ -128,6 +128,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
           body *:not(:has(#invoice-receipt)):not(#invoice-receipt):not(#invoice-receipt *) { display:none !important; }
           #invoice-receipt { width:100%; max-width:none; margin:0; }
           .remaining, .signature, .thanks { white-space:nowrap; }
+          .footer-meta { position:fixed; left:10mm; right:10mm; bottom:6mm; margin:0; }
           .receipt-controls,.action-bar { display:none !important; }
           .invoice-page { padding:0; width:100%; }
           .invoice-page { orphans:3; widows:3; }
@@ -142,7 +143,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
           .cheque-details { font-size:15px; }
           .cheque-details-title { font-size:16px; }
           .cheque-table th,.cheque-table td { padding:3px 4px; }
-          .remaining { font-size:21px; }
+          .remaining { font-size:17px; }
           .invoice-footer { font-size:17px; }
           .signature { font-size:22px; }
           .thanks { font-size:13px; }
