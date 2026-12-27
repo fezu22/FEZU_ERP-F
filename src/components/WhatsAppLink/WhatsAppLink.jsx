@@ -20,7 +20,9 @@ export default function WhatsAppLink({ token }) {
   }
 
   useEffect(() => {
-    fetchStatus()
+    fetchStatus().then((connection) => {
+      if (connection?.status === 'connecting' || connection?.status === 'qr_ready') startPolling()
+    })
     return () => { if (pollRef.current) clearInterval(pollRef.current) }
   }, [])
 
@@ -89,8 +91,8 @@ export default function WhatsAppLink({ token }) {
         )}
       </div>
 
-      {error && (
-        <div className="mb-4 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>
+      {(error || (!isConnected && status?.error)) && (
+        <div role="alert" className="mb-4 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">{error || status.error}</div>
       )}
 
       {hasQR && (

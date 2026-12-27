@@ -1013,7 +1013,7 @@ export const moreUrduMessages = {
   'Connected': 'جڑا ہوا',
   'Scan this QR code with your WhatsApp app': 'واٹس ایپ سے یہ کوڈ اسکین کریں',
   'Open WhatsApp → Settings → Linked devices → Link a device': 'واٹس ایپ کھولیں ← سیٹنگز ← لنکڈ ڈیوائسز ← ڈیوائس جوڑیں',
-  'Connecting to WhatsApp...': 'واٹس ایپ سے جڑ رہا ہے…',
+  'Connecting to WhatsApp...': 'واٹس ایپ سے جڑ رہا ہے...',
   'Connecting...': 'جڑ رہا ہے…',
   'Refresh QR': 'نیا کوڈ لائیں',
   'Link WhatsApp': 'واٹس ایپ جوڑیں',
@@ -1301,4 +1301,6 @@ export const moreUrduMessages = {
   'Previous Khata': 'پچھلا کھاتہ',
   'Khata Advance': 'کھاتہ میں پیشگی',
   'Grand Total': 'مجموعی کل',
+  'The QR code expired. Press Link WhatsApp for a new one.': 'کیو آر کوڈ کا وقت ختم ہو گیا۔ نئے کوڈ کے لیے واٹس ایپ جوڑیں دبائیں۔',
+  'WhatsApp signed this device out. Link it again.': 'واٹس ایپ نے یہ ڈیوائس ہٹا دی ہے۔ دوبارہ جوڑیں۔',
 }
