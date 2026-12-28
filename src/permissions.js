@@ -7,7 +7,6 @@ export const permissionGroups = [
   { key: 'suppliers', label: 'Suppliers', actions: ['view', 'create', 'edit', 'delete', 'financialView', 'export'] },
   { key: 'finance', label: 'Payments & Finance', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'financialView'] },
   { key: 'cheques', label: 'Cheque Management', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
-  { key: 'dailyClosing', label: 'Daily Open & Closing', actions: ['view', 'dailyOpeningCreate', 'dailyClosingCreate', 'dailyOpeningEdit', 'dailyClosingEdit', 'bankBalances', 'cashManagement', 'chequeRecords', 'chequeUpdates', 'withdrawals', 'dailyHistory', 'financialExport', 'closingApprove'] },
   { key: 'reports', label: 'Reports & Analytics', actions: ['view', 'export', 'financialView'] },
   { key: 'returns', label: 'Returns', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
   { key: 'activityHistory', label: 'Activity History', actions: ['view', 'export'] },
@@ -18,10 +17,11 @@ export const permissionGroups = [
   { key: 'claims', label: 'Claims', actions: ['view', 'create', 'edit', 'approve'] },
 ]
 
-const legacyFallback = { dashboard: 'reports', purchases: 'stock', dailyClosing: 'finance', claims: 'stock' }
-const actionKey = (module, action) => module === 'dailyClosing' && action !== 'view'
-  ? action
-  : `${module}${action[0].toUpperCase()}${action.slice(1)}`
+// The Daily cash page is gone. The server still knows its permissions, and some of them also open
+// the cheques, so they are switched off whenever a user is saved.
+const retiredPermissions = ['dailyClosing', 'dailyClosingView', 'dailyOpeningCreate', 'dailyClosingCreate', 'dailyOpeningEdit', 'dailyClosingEdit', 'bankBalances', 'cashManagement', 'chequeRecords', 'chequeUpdates', 'withdrawals', 'dailyHistory', 'financialExport', 'closingApprove']
+const legacyFallback = { dashboard: 'reports', purchases: 'stock', claims: 'stock' }
+const actionKey = (module, action) => `${module}${action[0].toUpperCase()}${action.slice(1)}`
 
 export function hasModulePermission(permissions, module, action = 'view') {
   if (permissions?.admin) return true
@@ -52,6 +52,7 @@ export function createPermissionDraft(permissions = {}) {
       if (typeof draft[key] !== 'boolean') draft[key] = action === 'view' ? fallback : hasModulePermission(permissions, group.key, action) || fallback
     }
   }
+  for (const key of retiredPermissions) draft[key] = false
   return draft
 }
 

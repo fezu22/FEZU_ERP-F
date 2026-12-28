@@ -24,7 +24,7 @@ Shop software for Fazal Clothes (wholesale suits). The shop uses it every day wi
 - `src/data/businessLogic.js`: browser copy of the server's calculations. Change both together.
 
 ## Decisions by the owner
-- No daily opening or closing is required before a sale. Daily cash count is optional.
+- No daily opening or closing. The Daily cash page (cash count, banks and wallets, withdrawals, financial history) was removed on purpose; its old rows stay in the database.
 - A typed customer name is saved as a customer with the bill. Credit needs a mobile number.
 - The receipt has no RATE column. Payment promises and quick suit stock entry were removed on purpose.
 - Show product names, not SKU codes.

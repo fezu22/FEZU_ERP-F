@@ -1,7 +1,6 @@
 const links = [
   ['▤', 'Cheque register'],
   ['−', 'Shop expenses'],
-  ['◷', 'Daily cash'],
   ['⚙', 'Settings'],
 ]
 

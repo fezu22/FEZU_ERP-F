@@ -11,18 +11,6 @@ const actionLabels = {
   export: 'Export / Print',
   financialView: 'View financial details',
   manage: 'Manage settings',
-  dailyOpeningCreate: 'Daily Opening',
-  dailyClosingCreate: 'Daily Closing',
-  dailyOpeningEdit: 'Edit Opening',
-  dailyClosingEdit: 'Edit Closing',
-  bankBalances: 'Bank Balances',
-  cashManagement: 'Cash Management',
-  chequeRecords: 'Cheque Records',
-  chequeUpdates: 'Cheque Updates',
-  withdrawals: 'Withdrawals',
-  dailyHistory: 'View History',
-  financialExport: 'Export financial reports',
-  closingApprove: 'Approve / Reopen',
 }
 
 export function permissionCount(permissions = {}) {

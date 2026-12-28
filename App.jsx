@@ -54,7 +54,6 @@ const Suppliers = lazyWithReload(() => import('./src/pages/suppliers/Suppliers.j
 const CustomerKhata = lazyWithReload(() => import('./src/pages/customer-khata/CustomerKhata.jsx'))
 const ChequeRegister = lazyWithReload(() => import('./src/pages/cheque-register/ChequeRegister.jsx'))
 const ShopExpenses = lazyWithReload(() => import('./src/pages/shop-expenses/ShopExpenses.jsx'))
-const DailyClosing = lazyWithReload(() => import('./src/pages/daily-closing/DailyClosing.jsx'))
 const Reports = lazyWithReload(() => import('./src/pages/reports/Reports.jsx'))
 const Settings = lazyWithReload(() => import('./src/pages/settings/Settings.jsx'))
 const Claims = lazyWithReload(() => import('./src/pages/claims/Claims.jsx'))
@@ -76,7 +75,6 @@ const pagePermissions = {
   khata: 'customers',
   cheques: 'cheques',
   expenses: 'finance',
-  closing: 'dailyClosing',
   reports: 'reports',
   settings: 'settings',
 }
@@ -228,8 +226,6 @@ export default function App() {
     ? currentPage
     : pageOrder.find((page) => can(pagePermissions[page])) || 'new-sale'
 
-  useEffect(() => {}, [token, user, authLoading, currentPage, editingBillId, serverSaleDayStatus])
-
   const workspaceRequestRef = useRef(0)
   const refreshWorkspaceInBackground = (activeToken = token) => {
     refreshWorkspace(activeToken).catch((error) => {
@@ -355,7 +351,7 @@ export default function App() {
   }
 
   const navigateTo = (page) => {
-    const pages = { 'New sale': 'new-sale', 'New customer': 'new-customer', 'Bills & receipts': 'bills', 'Customer Returns': 'returns', 'Orders & held bills': 'orders', 'Stock & products': 'stock', 'Receive stock': 'receive', 'Supplier return history': 'supplier-returns', 'Defects & claims': 'claims', Suppliers: 'suppliers', 'Customer khata': 'khata', 'Cheque register': 'cheques', 'Shop expenses': 'expenses', 'Daily cash': 'closing', Overview: 'reports', Reports: 'reports', Settings: 'settings' }
+    const pages = { 'New sale': 'new-sale', 'New customer': 'new-customer', 'Bills & receipts': 'bills', 'Customer Returns': 'returns', 'Orders & held bills': 'orders', 'Stock & products': 'stock', 'Receive stock': 'receive', 'Supplier return history': 'supplier-returns', 'Defects & claims': 'claims', Suppliers: 'suppliers', 'Customer khata': 'khata', 'Cheque register': 'cheques', 'Shop expenses': 'expenses', Overview: 'reports', Reports: 'reports', Settings: 'settings' }
     const nextPage = pages[page] || page || 'new-sale'
     // A failed save left its message in the banner above every page. Moving to another
     // screen means the user has left that attempt behind, so the warning goes with it.
@@ -445,17 +441,6 @@ export default function App() {
     setCurrentPage('new-sale')
   }
 
-  const saveDailyRecord = async (record) => {
-    let saved
-    try {
-      saved = await mutate('finance/daily-closing', { body: record, throwOnError: true })
-    } catch (error) {
-      await Swal.fire({ icon: 'error', title: 'Could not save', text: error.message, confirmButtonText: 'OK', confirmButtonColor: '#ea580c' })
-      return null
-    }
-    return saved
-  }
-
   const changeStatus = (path, status, details = {}) => mutate(path, { method: 'PATCH', body: { status, ...details } })
 
   const openNotification = async (notification) => {
@@ -470,7 +455,6 @@ export default function App() {
       payment: 'khata',
       expense: 'expenses',
       'finance-entry': 'expenses',
-      'daily-closing': 'closing',
       product: 'stock',
       claim: 'claims',
       order: 'orders',
@@ -479,8 +463,6 @@ export default function App() {
       supplier: 'suppliers',
       'supplier-payment': 'suppliers',
       settings: 'settings',
-      'bank-account': 'closing',
-      'bank-transaction': 'closing',
     }
     if (notification.relatedType === 'sale' && notification.relatedId) {
       await showInvoice({ id: notification.relatedId }, 'bills')
@@ -547,7 +529,6 @@ export default function App() {
       : activePage === 'khata' ? <CustomerKhata customers={database.customers} banks={database.bankAccounts || []} businessDate={saleDay.date || new Date().toISOString().slice(0, 10)} canEdit={can('customers', 'edit')} canDelete={can('customers', 'delete')} onUpdateCustomer={(id, changes) => mutate(`customers/${id}`, { method: 'PATCH', body: changes, throwOnError: true })} onDeleteCustomer={(id) => mutate(`customers/${id}`, { method: 'DELETE', throwOnError: true })} payments={database.payments} accountAdjustments={database.accountAdjustments || []} sales={savedBills} returns={database.returns} installments={database.installments} onNewCustomer={() => { setCustomerReturnPage('khata'); setCurrentPage('new-customer') }} onPayment={(payment) => mutate(`customers/${payment.accountId}/payments`, { body: payment, throwOnError: true })} onBalanceAdjustment={(input) => mutate(`customers/${input.accountId}/adjustments`, { body: input, throwOnError: true })} onBulkRecovery={(input) => mutate('customers/recovery/bulk', { body: input })} onInstallmentPayment={(id, payment) => mutate(`customers/installments/${id}/payments`, { body: payment })} onStatement={(id) => showStatement('customer', id)} activeTab={customerKhataTab} onTabChange={setCustomerKhataTab} />
       : activePage === 'cheques' ? <ChequeRegister cheques={database.cheques} customers={customers} suppliers={suppliers} banks={database.bankAccounts || []} onCreate={(cheque) => mutate('cheques', { body: cheque })} onReplace={(id, details) => mutate(`cheques/${id}/replace`, { body: details, throwOnError: true })} onSettleAndReplace={(id, details) => mutate(`cheques/${id}/settle-and-replace`, { body: details, throwOnError: true })} onStatusChange={(id, status, details) => changeStatus(`cheques/${id}/status`, status, details)} onUpdateDetails={(id, details) => mutate(`cheques/${id}/details`, { method: 'PATCH', body: details, throwOnError: true })} onDelete={(id) => mutate(`cheques/${id}`, { method: 'DELETE', throwOnError: true })} />
       : activePage === 'expenses' ? <ShopExpenses expenses={database.expenses} financeEntries={database.financeEntries} onCreate={(entry) => mutate('finance/entries', { body: entry })} />
-      : activePage === 'closing' ? <DailyClosing database={database} user={user} branchId={branchId} onSave={saveDailyRecord} onDelete={(id) => mutate(`finance/daily-closing/${id}`, { method: 'DELETE' })} onAddBank={(account) => mutate('finance/banks', { body: account })} onUpdateBank={(id, changes) => mutate(`finance/banks/${id}`, { method: 'PATCH', body: changes })} onSaveBankBalances={(input) => mutate('finance/banks/balances', { body: input })} onRecordBankTransaction={(id, transaction) => mutate(`finance/banks/${id}/transactions`, { body: transaction })} onCreateCheque={(cheque) => mutate('cheques', { body: cheque })} onUpdateChequeStatus={(id, status, details) => mutate(`cheques/${id}/status`, { method: 'PATCH', body: { status, ...details } })} onUpdateChequeDetails={(id, details) => mutate(`cheques/${id}/details`, { method: 'PATCH', body: details })} />
       : activePage === 'reports' ? <Reports bills={savedBills} customers={customers} database={database} token={token} permissions={user.permissions} />
       : activePage === 'settings' ? <Settings backupData={database} products={database.products} settings={database.settings} token={token} currentUserId={user.id} language={language} canManageSettings={user.role === 'admin' || hasModuleView(user.permissions, 'settings')} canEditSettings={user.role === 'admin' || hasModulePermission(user.permissions, 'settings', 'edit')} canManageLanguage={user.role === 'admin'} canViewActivity={can('activityHistory')} canExportActivity={user.role === 'admin' || hasModulePermission(user.permissions, 'activityHistory', 'export')} onSaveLanguage={saveLanguage} onChangePassword={(passwords) => changePassword(token, passwords)} canBackup={user.role === 'admin' || user.permissions?.admin} onSaveSettings={(settings) => mutate('admin/settings', { method: 'PATCH', body: settings })} onImport={(backup) => mutate('admin/backup/restore', { body: { backup } })} />
       : <>

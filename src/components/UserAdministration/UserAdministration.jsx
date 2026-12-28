@@ -4,7 +4,7 @@ import { apiRequest } from '../../api/client.js'
 import PermissionEditor, { permissionCount } from './PermissionEditor.jsx'
 import { createPermissionDraft } from '../../permissions.js'
 
-const defaultStaffPermissions = createPermissionDraft({ sales: true, stock: true, suppliers: true, customers: true, cheques: true, returns: true, orders: true, purchases: true, finance: false, dailyClosing: false, reports: true, settings: false, notifications: true, claims: true, activityHistory: false, users: false, admin: false })
+const defaultStaffPermissions = createPermissionDraft({ sales: true, stock: true, suppliers: true, customers: true, cheques: true, returns: true, orders: true, purchases: true, finance: false, reports: true, settings: false, notifications: true, claims: true, activityHistory: false, users: false, admin: false })
 
 export default function UserAdministration({ token, currentUserId }) {
   const [users, setUsers] = useState([])
