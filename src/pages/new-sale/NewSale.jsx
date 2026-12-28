@@ -28,7 +28,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
   const draft = initialDraft || loadSavedDraft(draftKey)
   const [items, setItems] = useState(() => prepareSaleDraft(draft).items)
   const [discount, setDiscount] = useState(() => String(draft?.discount ?? ''))
-  const [refundType, setRefundType] = useState(() => draft?.refundType || 'cash')
+  const [refundType, setRefundType] = useState(() => draft?.refundType || '')
   const [payments, setPayments] = useState(() => ({
     cash: String(draft?.payments?.cash ?? ''),
     bank: String(draft?.payments?.bankTransfer ?? draft?.payments?.bank ?? ''),
@@ -240,6 +240,9 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
   const returnTotal = items.filter((item) => item.isReturn || item.returnQuantity).reduce((sum, item) => sum + Number(item.quantity || 0) * Math.abs(Number(item.price || 0)), 0)
   const total = Math.max(0, saleSubtotal - Number(discount || 0) - returnTotal)
   const normalizedDiscount = Number(discount) || 0
+  const hasCustomer = Boolean(selectedCustomerId && selectedCustomerId !== 'walk-in') || Boolean(customerName.trim() && !/^walk-?in customer$/i.test(customerName.trim()))
+  // A known customer's refund lowers their khata unless cash is chosen. Without a name there is no khata.
+  const refundMethod = hasCustomer ? refundType || 'khata' : 'cash'
   const restoredSaleItems = editingBillId ? (bills.find((bill) => bill.id === editingBillId)?.items || initialDraft?.items || []) : []
   const restoredQuantities = restoredSaleItems.reduce((quantities, item) => {
     if (item.productId && !item.isReturn && !item.returnQuantity) quantities.set(item.productId, (quantities.get(item.productId) || 0) + Number(item.quantity || 0))
@@ -284,7 +287,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     setItems([])
     setDiscount('')
 
-    setRefundType('cash')
+    setRefundType('')
     setPayments({ cash: '', bank: '', cheque: '' })
     setChequeDetails({ chequeNumber: '', bankName: '', chequeDate: '', dueDate: '' })
     setCheques([newSaleCheque()])
@@ -423,7 +426,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     if (stockProblems.length) { setSaleMessage(cartStockProblemMessage(stockProblems)); return }
     const invalidChequeDate = ['#sale-cheque-date', '#sale-cheque-due-date'].map((selector) => saleRootRef.current?.querySelector(selector)).find((field) => field && !field.validity.valid)
     if (invalidChequeDate) { invalidChequeDate.reportValidity(); setSaleMessage('Enter cheque dates as a real day/month/year date.'); return }
-    if (returnTotal > saleSubtotal - normalizedDiscount + 0.005) { setSaleMessage('The return is more than this bill, so it cannot be saved. Lower the return amount.'); return }
+    if (editingBillId && returnTotal > saleSubtotal - normalizedDiscount + 0.005) { setSaleMessage('The return is more than this bill, so it cannot be saved. Lower the return amount.'); return }
     const paymentSummary = calculatePaymentSummary(bill.total, payments)
     if (paymentSummary.excessPayment > 0) {
       setSaleMessage(`Payment exceeds bill total by Rs. ${Math.round(paymentSummary.excessPayment).toLocaleString()}.`)
@@ -450,7 +453,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     setSaleMessage('')
     try {
       const chequeRows = paymentSummary.cheque > 0 ? activeCheques.map(({ number, bank, amount, issued, expectedClearanceDate }) => ({ number: number.trim(), bank: bank.trim(), amount: Number(amount), issued, expectedClearanceDate: expectedClearanceDate || '' })) : []
-      const signature = JSON.stringify({ bill, refundType, payments, cheques: chequeRows, bankDetails, customerId: selectedCustomer?.id || null, billName, billPhone, address, saleDate })
+      const signature = JSON.stringify({ bill, refundType: refundMethod, payments, cheques: chequeRows, bankDetails, customerId: selectedCustomer?.id || null, billName, billPhone, address, saleDate })
       if (idempotencyRef.current?.signature !== signature) {
         idempotencyRef.current = {
           signature,
@@ -459,7 +462,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       }
       const savedCustomerName = billName || 'Walk-in customer'
       const walkInCustomerDetails = selectedCustomer ? null : { name: savedCustomerName, phone: billPhone, address: address.trim() }
-      const saved = await onSaveBill({ ...bill, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), date: saleDate, customerId: selectedCustomer?.id || null, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: billPhone, customerAddress: address.trim() })
+      const saved = await onSaveBill({ ...bill, refundType: refundMethod, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), date: saleDate, customerId: selectedCustomer?.id || null, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: billPhone, customerAddress: address.trim() })
       if (!saved) return
       setCreditBill(null)
       finishBill()
@@ -574,7 +577,8 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
             onDiscountChange={setDiscount}
 
             onAddReturn={addReturn} onReturnAdded={focusDiscount}
-            refundType={refundType}
+            refundType={refundMethod}
+            canUseKhata={hasCustomer}
             onRefundTypeChange={setRefundType}
             saleSubtotal={saleSubtotal}
             returnTotal={returnTotal}

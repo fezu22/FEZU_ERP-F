@@ -7,7 +7,8 @@ function paymentLabel(bill) {
   if (Number(p.cash || 0) > 0) parts.push('Cash')
   if (Number(p.bank || p.bankTransfer || 0) > 0) parts.push('Bank')
   if (Number(p.cheque || 0) > 0) parts.push('Cheque')
-  if (Number(bill.due || 0) > 0) parts.push('Khata')
+  if (Number(bill.due || 0) > 0 || bill.refundType === 'khata') parts.push('Khata')
+  if (bill.refundType === 'cash') parts.push('Cash refund')
   return parts.join(' + ') || '—'
 }
 
@@ -54,7 +55,7 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
                   <td className="px-4 sm:px-6 py-4 font-medium" data-no-translate>{bill.customer}</td>
                   <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-[#78716c]">{bill.date}</td>
                   <td className="px-4 sm:px-6 py-4 whitespace-nowrap font-semibold text-[#1c1917]">
-                    Rs. {Math.round(Number(bill.total || 0)).toLocaleString()}
+                    {Number(bill.total) < 0 ? '− ' : ''}Rs. {Math.round(Math.abs(Number(bill.total || 0))).toLocaleString()}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#ea580c] font-medium">
                     Rs. {Math.round(Number(bill.paid || 0)).toLocaleString()}

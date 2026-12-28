@@ -1303,4 +1303,11 @@ export const moreUrduMessages = {
   'Grand Total': 'مجموعی کل',
   'The QR code expired. Press Link WhatsApp for a new one.': 'کیو آر کوڈ کا وقت ختم ہو گیا۔ نئے کوڈ کے لیے واٹس ایپ جوڑیں دبائیں۔',
   'WhatsApp signed this device out. Link it again.': 'واٹس ایپ نے یہ ڈیوائس ہٹا دی ہے۔ دوبارہ جوڑیں۔',
+  'Take off the customer’s khata': 'گاہک کے کھاتے سے کم کریں',
+  'Enter the customer name to take it off the khata.': 'کھاتے سے کم کرنے کے لیے گاہک کا نام لکھیں۔',
+  'Cash Refunded': 'نقد واپس کیے',
+  'Taken Off Khata': 'کھاتے سے کم کیے',
+  'Customer Advance': 'گاہک کی پیشگی',
+  'Return ~ recorded': 'واپسی ~ محفوظ ہوئی',
+  'Enter the customer name to put the refund on the khata, or choose a cash refund.': 'رقم کھاتے میں ڈالنے کے لیے گاہک کا نام لکھیں، یا نقد واپسی چنیں۔',
 }

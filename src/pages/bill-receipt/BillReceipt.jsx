@@ -45,7 +45,9 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
   // An uncleared cheque is still owed, so it is listed as a payment but not taken off here.
   const settled = Math.max(0, total - due)
   const previousBalance = num(bill.previousBalance ?? bill.customerPreviousBalance ?? bill.openingBalance)
-  const remaining = num(bill.totalRemaining ?? bill.remainingBalance ?? (previousBalance + due))
+  // More came back than was bought: the difference is owed to the customer.
+  const refund = num(bill.refund)
+  const remaining = num(bill.totalRemaining ?? bill.remainingBalance ?? (previousBalance + due - (bill.refundType === 'khata' ? refund : 0)))
   const returnQty = returnRows.reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
   const returnAmount = (item) => Math.abs(num(item.lineTotal ?? num(item.quantity) * num(item.price ?? item.unitPrice) * (item.productType === 'tan' ? num(item.metersPerTan) : 1)))
   const returnTotal = num(bill.returnTotal) || returnRows.reduce((sum, item) => sum + returnAmount(item), 0)
@@ -237,11 +239,15 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
             <div className="summary-row"><span>Total Amount</span><strong>Rs. {plainMoney(subtotal)}</strong></div>
             {discount > 0 && <div className="summary-row"><span>Discount</span><strong>−Rs. {plainMoney(discount)}</strong></div>}
             {returnRows.length > 0 && <div className="summary-row"><span>Return</span><strong>−Rs. {plainMoney(returnTotal)}</strong></div>}
-            {(discount > 0 || returnRows.length > 0) && <div className="summary-row"><span>Bill Total</span><strong>Rs. {plainMoney(total)}</strong></div>}
-            <div className="summary-row"><span>Paid</span><strong>{settled > 0 ? '−' : ''}Rs. {plainMoney(settled)}</strong></div>
-            <div className="summary-row bill-left"><span>Remaining</span><strong>Rs. {plainMoney(due)}</strong></div>
+            {(discount > 0 || returnRows.length > 0) && !refund && <div className="summary-row"><span>Bill Total</span><strong>Rs. {plainMoney(total)}</strong></div>}
+            {refund > 0
+              ? <div className="summary-row bill-left"><span>{bill.refundType === 'cash' ? 'Cash Refunded' : 'Taken Off Khata'}</span><strong>Rs. {plainMoney(refund)}</strong></div>
+              : <>
+                <div className="summary-row"><span>Paid</span><strong>{settled > 0 ? '−' : ''}Rs. {plainMoney(settled)}</strong></div>
+                <div className="summary-row bill-left"><span>Remaining</span><strong>Rs. {plainMoney(due)}</strong></div>
+              </>}
             <div className="summary-row"><span>{previousBalance < 0 ? 'Khata Advance' : 'Previous Khata'}</span><strong>{previousBalance < 0 ? '−' : '+'} Rs. {plainMoney(Math.abs(previousBalance))}</strong></div>
-            <div className="remaining"><span>Grand Total</span><span>Rs. {plainMoney(remaining)}</span></div>
+            <div className="remaining"><span>{remaining < 0 ? 'Customer Advance' : 'Grand Total'}</span><span>Rs. {plainMoney(Math.abs(remaining))}</span></div>
           </div>
         </section>
 

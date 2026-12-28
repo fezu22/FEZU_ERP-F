@@ -75,6 +75,10 @@ export function periodFigures(database = {}, from = '', to = '') {
   const received = moneyByMethod(payments, 'customer-payment')
   const refunded = moneyByMethod(payments, 'customer-refund')
   const paidOut = moneyByMethod(payments, 'supplier-payment')
+  // The part of a bill's returns that was handed back in cash.
+  const billCashRefunds = sales.filter((sale) => sale.refundType === 'cash').reduce((sum, sale) => sum + amount(sale.refund), 0)
+  const returnsInCash = returns.filter((entry) => entry.refundType === 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0) + billCashRefunds
+  const returnsOnKhata = returns.filter((entry) => entry.refundType !== 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0) - billCashRefunds
 
   return {
     billCount: sales.length,
@@ -88,9 +92,9 @@ export function periodFigures(database = {}, from = '', to = '') {
     // What went on the khata: the unpaid part of a bill, plus any return settled as khata
     // credit rather than cash. Both add to what the customer owes.
     creditFromBills: sales.reduce((sum, sale) => sum + amount(sale.due), 0),
-    creditFromReturns: returns.filter((entry) => entry.refundType !== 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0),
+    creditFromReturns: returnsOnKhata,
     creditGiven: sales.reduce((sum, sale) => sum + amount(sale.due), 0)
-      + returns.filter((entry) => entry.refundType !== 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0),
+      + returnsOnKhata,
     creditBills: sales.filter((sale) => amount(sale.due) > 0).length,
     // Money in from customers, with refunds taken back off it, because a refund is money
     // that left the drawer again.
@@ -119,8 +123,8 @@ export function periodFigures(database = {}, from = '', to = '') {
     // customer figures; a khata refund only lowers what the customer owes.
     returns: {
       total: returns.reduce((sum, entry) => sum + amount(entry.amount), 0),
-      cash: returns.filter((entry) => entry.refundType === 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0),
-      khata: returns.filter((entry) => entry.refundType !== 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0),
+      cash: returnsInCash,
+      khata: returnsOnKhata,
       count: returns.length,
     },
     discounts: sales.reduce((sum, sale) => sum + amount(sale.discount), 0),

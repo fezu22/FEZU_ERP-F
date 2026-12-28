@@ -10,7 +10,7 @@ import { cartCost, costIncomplete, lineCost } from './costView.js'
 // other side of the counter leans over.
 const COST_VISIBLE_MS = 10000
 
-export default function CurrentCart({ items, discount, discountInput, onDiscountChange, onAddReturn, onAddOldReturn, suppliers = [], onReturnAdded, onRemoveItem, onUpdateItem, onSaveBill, onHoldBill, onClear, purchasedItems = [], saleSubtotal: saleSubtotalProp, returnTotal: returnTotalProp, refundType = 'cash', onRefundTypeChange, saving = false, products = [], canSeeCost = false, pricingMode = 'unit' }) {
+export default function CurrentCart({ items, discount, discountInput, onDiscountChange, onAddReturn, onAddOldReturn, suppliers = [], onReturnAdded, onRemoveItem, onUpdateItem, onSaveBill, onHoldBill, onClear, purchasedItems = [], saleSubtotal: saleSubtotalProp, returnTotal: returnTotalProp, refundType = 'cash', canUseKhata = true, onRefundTypeChange, saving = false, products = [], canSeeCost = false, pricingMode = 'unit' }) {
   const [costOpen, setCostOpen] = useState(false)
   const [oldReturnOpen, setOldReturnOpen] = useState(false)
   const [returnItem, setReturnItem] = useState({ itemCode: '', quantity: 1, condition: 'Return' })
@@ -353,13 +353,14 @@ export default function CurrentCart({ items, discount, discountInput, onDiscount
 
       {settlementBalance < 0 && <div className="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm font-semibold">
         Refund Payable to Customer: Rs. {Math.abs(settlementBalance).toLocaleString()}
-        <label className="mt-3 flex items-center gap-2 text-xs font-medium">
+        <label className="mt-3 grid gap-1.5 text-xs font-medium">
           Refund method
-          <select value={refundType} onChange={(event) => onRefundTypeChange?.(event.target.value)} className="h-9 px-2 rounded-lg border border-blue-200 bg-white">
+          <select value={refundType} onChange={(event) => onRefundTypeChange?.(event.target.value)} className="h-10 w-full min-w-0 px-2 rounded-lg border border-blue-200 bg-white">
+            <option value="khata" disabled={!canUseKhata}>Take off the customer’s khata</option>
             <option value="cash">Cash refund</option>
-            <option value="khata">Credit to customer account</option>
           </select>
         </label>
+        {!canUseKhata && <p className="mt-2 text-xs font-medium">Enter the customer name to take it off the khata.</p>}
       </div>}
       {settlementBalance > 0 && returnItems.length > 0 && <p className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-semibold">
         Additional Payment Due from Customer: Rs. {settlementBalance.toLocaleString()}
@@ -370,8 +371,8 @@ export default function CurrentCart({ items, discount, discountInput, onDiscount
 
       <div className="my-3 p-3 sm:p-4 rounded-xl bg-[#f7efe9] border border-[#ebdfd7] flex justify-between items-center">
         <span className="text-xs sm:text-sm font-semibold text-[#1c1917] uppercase tracking-wider">{settlementBalance < 0 ? 'Refund amount' : 'Amount due'}</span>
-        <strong className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#ea580c]">
-          Rs. {Math.round(total).toLocaleString()}
+        <strong className="shrink-0 whitespace-nowrap pl-2 text-xl sm:text-2xl lg:text-3xl font-bold text-[#ea580c]">
+          Rs. {Math.round(Math.abs(settlementBalance)).toLocaleString()}
         </strong>
       </div>
 
