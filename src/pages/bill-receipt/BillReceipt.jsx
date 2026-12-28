@@ -84,10 +84,10 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
         .close-btn { border:0; background:transparent; font-size:22px; cursor:pointer; }
         .invoice-page { width:100%; padding:28px 30px 24px; box-sizing:border-box; background:#fff; }
         .inv-top { display:grid; grid-template-columns:1fr auto; align-items:center; gap:16px; min-height:54px; }
-        .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+        .brand { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; line-height:1.15; }
         .logo-image { width:48px; height:48px; border-radius:50%; object-fit:contain; display:block; flex:0 0 auto; }
         .brand-name { font-family:inherit; font-weight:700; font-size:22px; white-space:nowrap; }
-        .since { font-family:inherit; font-size:9px; font-weight:500; margin-left:5px; }
+        .since { font-family:inherit; font-size:9px; font-weight:500; }
         .invoice-number { font-weight:700; font-size:15px; white-space:nowrap; }
         .company-rule { border-top:2px solid #111; margin-top:7px; }
         .company-contact { text-align:center; padding:7px 4px 6px; border-bottom:1px solid #555; font-size:10px; font-weight:500; line-height:1.55; }
