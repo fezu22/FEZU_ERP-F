@@ -68,9 +68,8 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
   const invoiceNo = bill.number || '—'
   const padInvoiceNo = bill.padInvoiceNumber || bill.paidInvoiceNumber || ''
   const shopName = 'Fazal Clothes'
-  const address = bill.receiptAddress || 'New Road, Shangai Market, Sohrab Khan Chowk, Mingora, Swat'
-  const phones = bill.receiptPhones || 'Riaz 0300-5745719 · Arsalan 0348-1958108 · Anees 0345-6553785'
-  const secondShop = 'Fazal Cloth Center, Mingora, Swat · Inam Khan 0344-9624088'
+  const address = 'Fazal Cloth Center, Mingora, Swat'
+  const phones = 'Inam Khan 0344-9624088'
 
   return (
     <main ref={keyboard.ref} onKeyDown={keyboard.onKeyDown} id="invoice-receipt" className="invoice-shell">
@@ -191,9 +190,8 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
           </div>
           <div className="company-rule" />
           <div className="company-contact">
-            <div>{address}</div>
-            <div>{phones}</div>
-            <div data-no-translate>{secondShop}</div>
+            <div data-no-translate>{address}</div>
+            <div data-no-translate>{phones}</div>
           </div>
         </header>
 
