@@ -38,8 +38,12 @@ const sendEntry = (entry, token) => apiRequest(entry.path, {
   token, method: entry.method, body: entry.body, syncKey: entry.key, syncRevision: entry.revision,
 })
 
+// Two saves in the same millisecond still get different times, so their order is kept.
+let lastSaveAt = 0
+
 export async function saveWithLocalSync(owner, path, options) {
-  const createdAt = new Date().toISOString()
+  lastSaveAt = Math.max(Date.now(), lastSaveAt + 1)
+  const createdAt = new Date(lastSaveAt).toISOString()
   // The entry is written before the request goes out, so a save is never lost between the
   // button and the server. The token is deliberately not stored: it expires, and the queue
   // sends with whoever is signed in when it drains.
