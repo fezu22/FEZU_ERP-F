@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import ChequeSeriesForm from '../../components/ChequeSeriesForm.jsx'
 import DateDmyInput from '../../components/DateDmyInput.jsx'
+import { ChequeSections, StatTile, money } from './ChequeList.jsx'
+import { localDateString } from '../../data/businessLogic.js'
+import { cashDate, chequeFilters, chequeLeft, chequeTotals, daysUntil, isWaiting } from '../../data/chequeList.js'
 import { chequeSeriesSummaries } from '../../data/chequeSeries.js'
 import { formatDmyDate } from '../../data/dateDmy.js'
 
 export default function ChequeRegister({ cheques = [], customers = [], suppliers = [], banks = [], onStatusChange, onCreate, onCreateSeries, onDeleteSeries, onReplace, onSettleAndReplace, onUpdateDetails, onDelete }) {
+  const today = localDateString()
   const [adding, setAdding] = useState(false)
   const [direction, setDirection] = useState('received')
   const [partyId, setPartyId] = useState('')
@@ -12,35 +16,25 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
   const [issued, setIssued] = useState('')
   const [expectedClearanceDate, setExpectedClearanceDate] = useState('')
   const [activeTab, setActiveTab] = useState('overview')
-  const [calendarDate, setCalendarDate] = useState(new Date().toISOString().slice(0, 10))
+  const [calendarDate, setCalendarDate] = useState(today)
   const [calendarMonth, setCalendarMonth] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1) })
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [filter, setFilter] = useState('waiting')
+  const [query, setQuery] = useState('')
+  const [seriesId, setSeriesId] = useState('')
   const [editingCheque, setEditingCheque] = useState(null)
   const [settlementDraft, setSettlementDraft] = useState(null)
   const [settlementError, setSettlementError] = useState('')
   const [replacementDraft, setReplacementDraft] = useState(null)
   const [replacementError, setReplacementError] = useState('')
   const parties = direction === 'received' ? customers : suppliers
-  const dayKey = (value) => String(value || '').slice(0, 10)
   const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1)
   const monthCells = Array.from({ length: 42 }, (_, index) => new Date(monthStart.getFullYear(), monthStart.getMonth(), 1 - monthStart.getDay() + index))
   const dateCheques = new Map()
   for (const cheque of cheques) {
-    if (!['Pending', 'Deposited / Presented', 'Under Clearing', 'Rescheduled'].includes(cheque.status || 'Pending')) continue
-    const key = dayKey(cheque.expectedClearanceDate || cheque.dueDate)
+    const key = isWaiting(cheque) && cashDate(cheque)
     if (key) dateCheques.set(key, [...(dateCheques.get(key) || []), cheque])
   }
   const selectedDayCheques = dateCheques.get(calendarDate) || []
-  const selectedBankTotals = new Map()
-  for (const cheque of selectedDayCheques) {
-    const bank = String(cheque.bank || 'Unknown bank').trim() || 'Unknown bank'
-    const key = `${cheque.direction}:${bank}`
-    const row = selectedBankTotals.get(key) || { bank, direction: cheque.direction, count: 0, amount: 0, cheques: [] }
-    row.count += 1
-    row.amount += Math.max(0, Number(cheque.amount || 0) - Number(cheque.paidOutsideChequeAmount || 0))
-    row.cheques.push(cheque)
-    selectedBankTotals.set(key, row)
-  }
 
   const submitCheque = async (event) => {
     event.preventDefault()
@@ -111,64 +105,54 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
     } catch (error) { setReplacementError(error.message || 'Replacement cheque could not be saved.') }
   }
 
-  const groups = activeTab === 'supplier' ? [['Supplier cheques', 'given']] : activeTab === 'customer' ? [['Customer cheques', 'received']] : []
-  const money = (amount) => `Rs. ${Math.round(Number(amount || 0)).toLocaleString()}`
+  const partyOf = (cheque) => (cheque.direction === 'given' ? suppliers : customers).find((entry) => entry.id === cheque.partyId)?.name || cheque.party || '\u2014'
+  const actions = {
+    edit: setEditingCheque,
+    status: async (cheque, status) => {
+      const saved = await onStatusChange?.(cheque.id, status)
+      if (saved) setMessage(status === 'Cleared' ? `Cheque ${cheque.number || ''} marked as cleared.` : `Cheque ${cheque.number || ''} saved as ${status.toLowerCase()}.`)
+    },
+    pay: (cheque) => { setSettlementError(''); setSettlementDraft({ cheque, amount: String(chequeLeft(cheque)), date: today, method: 'cash', bankId: '', bankName: '', accountNumber: '', remarks: '', replaceRemaining: false, replacementNumber: '', replacementBank: '', replacementIssued: today, replacementExpectedClearanceDate: cashDate(cheque) || today }) },
+    replace: (cheque) => { setReplacementError(''); setReplacementDraft({ cheque, remaining: chequeLeft(cheque), issued: today, expectedClearanceDate: cashDate(cheque) || today }) },
+    remove: (cheque) => { if (window.confirm(`Delete cheque ${cheque.number || ''}?`)) onDelete?.(cheque.id) },
+  }
+  const openTab = (tab) => { setActiveTab(tab); setAdding(false); setMessage(''); setFilter('waiting'); setQuery(''); setSeriesId(''); if (tab !== 'overview') setDirection(tab === 'customer' ? 'received' : 'given') }
+  const given = cheques.filter((row) => row.direction === 'given')
+  const received = cheques.filter((row) => row.direction !== 'given')
+  const tabCheques = activeTab === 'supplier' ? given : activeTab === 'customer' ? received : cheques
+  const totals = chequeTotals(tabCheques, today)
+  const words = query.trim().toLowerCase()
+  const found = tabCheques.filter((cheque) => (!seriesId || cheque.seriesId === seriesId) && (!words || [partyOf(cheque), cheque.number, cheque.bank, cheque.amount].some((value) => String(value || '').toLowerCase().includes(words))))
+  const shown = found.filter(chequeFilters.find(([key]) => key === filter)[2])
+  const lateCheques = cheques.filter((cheque) => isWaiting(cheque) && cashDate(cheque) && daysUntil(cashDate(cheque), today) < 0)
 
   return (
     <main className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 lg:py-10">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
       <p className="text-[#78716c] text-xs sm:text-[13px] font-bold tracking-[3px] uppercase mb-1">
         YOUR WHOLESALE WORKSPACE · <span dir="rtl">{'\u0622\u067e \u06a9\u06cc \u062f\u06a9\u0627\u0646'}</span>
       </p>
       <h1 className="text-[#1c1917] text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">
         Cheque register <span className="text-lg sm:text-xl lg:text-2xl font-semibold text-[#78716c]" dir="rtl">{'\u0686\u06cc\u06a9 \u0631\u062c\u0633\u0679\u0631'}</span>
       </h1>
-      <p className="mt-1 text-xs sm:text-sm text-[#78716c] mb-6 sm:mb-8">
+      <p className="mt-1 text-xs sm:text-sm text-[#78716c]">
         Track pending, cleared and returned cheques. · <span dir="rtl">{'\u0686\u06cc\u06a9\u0648\u06ba \u06a9\u06cc \u062a\u0641\u0635\u06cc\u0644\u0627\u062a'}</span>
       </p>
-      <nav className="mb-5 flex flex-wrap gap-2 border-b border-[#e7e5e4] pb-3" aria-label="Cheque register screens">
-        {[['overview', 'Overview'], ['supplier', 'Supplier cheques'], ['customer', 'Customer cheques']].map(([tab, label]) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => { setActiveTab(tab); setAdding(false); if (tab !== 'overview') setDirection(tab === 'customer' ? 'received' : 'given') }} className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${activeTab === tab ? tab === 'supplier' ? 'bg-violet-700 text-white' : tab === 'customer' ? 'bg-sky-700 text-white' : 'bg-[#ea580c] text-white' : 'bg-white text-[#57534e] hover:bg-[#ffedd5]'}`}>{label}<span className="ml-2 rounded-full bg-black/10 px-2 py-0.5 text-xs">{tab === 'supplier' ? cheques.filter((row) => row.direction === 'given').length : tab === 'customer' ? cheques.filter((row) => row.direction === 'received').length : cheques.length}</span></button>)}
-      </nav>
-      {activeTab === 'overview' && <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.65fr)]" aria-label="Cheque overview">
-        <div className="rounded-2xl border border-[#e7e5e4] bg-white p-4 shadow-panel">
-          <div className="mb-3 flex flex-wrap gap-2 items-center justify-between"><h2 className="font-bold text-[#1c1917]">Cheque overview by date</h2><div className="flex gap-2"><button type="button" aria-label="Previous month" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))} className="rounded border px-3 py-1">‹</button><strong className="min-w-36 text-center">{calendarMonth.toLocaleDateString('en', { month: 'long', year: 'numeric' })}</strong><button type="button" aria-label="Next month" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))} className="rounded border px-3 py-1">›</button></div></div>
-          <div className="grid grid-cols-7 gap-1 text-center text-xs text-[#78716c]">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day) => <div key={day} className="py-1 font-semibold">{day}</div>)}
-            {monthCells.map((day) => { const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`; const dayRows = dateCheques.get(key) || []; const supplierCount = dayRows.filter((row) => row.direction === 'given').length; const customerCount = dayRows.length - supplierCount; return <button key={key} type="button" onClick={() => setCalendarDate(key)} aria-label={`${day.getDate()}, ${dayRows.length} cheques due`} className={`min-h-12 rounded-lg border p-1 ${day.getMonth() !== calendarMonth.getMonth() ? 'text-gray-300' : 'text-[#1c1917]'} ${calendarDate === key ? 'border-[#ea580c] bg-[#ffedd5] ring-2 ring-[#ea580c]/15' : 'border-transparent hover:border-[#e7e5e4]'}`}><span>{day.getDate()}</span>{dayRows.length > 0 && <small className="mt-0.5 flex justify-center gap-1"><span className="rounded bg-sky-100 px-1 text-[9px] font-bold text-sky-800">{customerCount} C</span><span className="rounded bg-violet-100 px-1 text-[9px] font-bold text-violet-800">{supplierCount} S</span></small>}</button> })}
-          </div>
-          <p className="mt-2 text-xs text-[#78716c]">Calendar shows cheque counts by expected clearance date. Select a date to see its bank totals.</p>
         </div>
-        <div className="rounded-2xl border border-[#e7e5e4] bg-white p-4 shadow-panel">
-          <h2 className="mb-1 font-bold text-[#1c1917]">{formatDmyDate(calendarDate)} · {selectedDayCheques.length} cheques due</h2>
-          <p className="mb-3 text-xs text-[#78716c]">Amounts grouped by bank, with each supplier or customer listed.</p>
-          <div className="max-h-64 space-y-2 overflow-auto">{[...selectedBankTotals.values()].map(({ bank, direction: rowDirection, count, amount, cheques: bankCheques }) => <div key={`${rowDirection}:${bank}`} className={`rounded-xl border p-3 text-sm ${rowDirection === 'given' ? 'border-violet-100 bg-violet-50' : 'border-sky-100 bg-sky-50'}`}>
-            <div className="flex items-center justify-between gap-3"><div><strong className="block">{bank}</strong><small>{rowDirection === 'given' ? 'Supplier' : 'Customer'} · {count} cheque{count === 1 ? '' : 's'}</small></div><strong>{money(amount)}</strong></div>
-            <div className="mt-2 space-y-2 border-t border-black/5 pt-2">{bankCheques.map((cheque) => {
-              const accounts = cheque.direction === 'given' ? suppliers : customers
-              const party = accounts.find((entry) => entry.id === cheque.partyId)?.name || cheque.party || (cheque.direction === 'given' ? 'Supplier not recorded' : 'Customer not recorded')
-              const paid = Number(cheque.paidOutsideChequeAmount || 0)
-              const remaining = Math.max(0, Number(cheque.amount || 0) - paid)
-              const canSettle = ['Pending', 'Deposited / Presented', 'Under Clearing', 'Rescheduled'].includes(cheque.status || 'Pending') && remaining > 0.005
-              return <div key={cheque.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534e]">
-                <span>{party}{cheque.number ? ` · Cheque ${cheque.number}` : ''}<small className="block">{cheque.status || 'Pending'}{paid > 0 ? ` · Paid another way ${money(paid)}` : ''}{canSettle ? ` · Remaining ${money(remaining)}` : ''}</small></span>
-                <div className="flex flex-wrap items-center gap-2"><strong>{money(cheque.amount)}</strong>{canSettle && <>
-                  <button type="button" className="rounded-lg border border-[#ea580c] px-2.5 py-1.5 text-xs font-semibold text-[#ea580c]" onClick={() => { setSettlementError(''); setSettlementDraft({ cheque, amount: String(remaining), date: new Date().toISOString().slice(0, 10), method: 'cash', bankId: '', bankName: '', accountNumber: '', remarks: '', replaceRemaining: false, replacementNumber: '', replacementBank: '', replacementIssued: new Date().toISOString().slice(0, 10), replacementExpectedClearanceDate: calendarDate }) }}>Record payment</button>
-                  <button type="button" className="rounded-lg border border-violet-700 px-2.5 py-1.5 text-xs font-semibold text-violet-800" onClick={() => { setReplacementError(''); setReplacementDraft({ cheque, remaining, issued: new Date().toISOString().slice(0, 10), expectedClearanceDate: calendarDate }) }}>Replace remaining</button>
-                  <button type="button" className="rounded-lg border border-[#ea580c] bg-[#ea580c] px-2.5 py-1.5 text-xs font-semibold text-white" onClick={async () => { const saved = await onStatusChange?.(cheque.id, 'Cleared'); if (saved) setMessage(`Cheque ${cheque.number || ''} marked as cleared.`) }}>Mark as cleared</button>
-                </>}</div>
-              </div>
-            })}</div>
-          </div>)}{!selectedBankTotals.size && <p className="text-sm text-[#78716c]">No cheques expected on this date.</p>}</div>
-        </div>
-      </section>}
-        {activeTab !== 'overview' && <button type="button" className="mb-6 h-11 px-4 rounded-lg bg-[#ea580c] text-white text-sm font-semibold" onClick={() => { setDirection(activeTab === 'customer' ? 'received' : 'given'); setAdding((value) => !value) }}>
-          {adding ? 'Close cheque form' : `Add ${activeTab === 'supplier' ? 'supplier' : 'customer'} cheque`}
+        {activeTab !== 'overview' && <button type="button" className={`h-11 rounded-xl px-5 text-sm font-semibold ${adding ? 'border border-[#e7e5e4] bg-white text-[#1c1917]' : 'bg-[#ea580c] text-white hover:bg-[#c2410c]'}`} onClick={() => { setMessage(''); setAdding((value) => !value) }}>
+          {adding ? 'Close cheque form' : `Add ${activeTab} cheque`}
         </button>}
-        {message && <p className="mb-4 text-sm text-[#ea580c]" role="status">{message}</p>}
+      </div>
+      <div role="tablist" aria-label="Cheque register screens" className="mb-5 flex gap-1 overflow-x-auto border-b border-[#e7e5e4]">
+        {[['overview', 'Overview', cheques], ['supplier', 'Supplier cheques', given], ['customer', 'Customer cheques', received]].map(([tab, label, rows]) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => openTab(tab)} className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold sm:px-4 ${activeTab === tab ? 'border-[#ea580c] text-[#ea580c]' : 'border-transparent text-[#57534e] hover:text-[#1c1917]'}`}>{label}<span className="ml-2 rounded-full bg-[#f5f5f4] px-2 py-0.5 text-xs text-[#57534e]">{rows.filter(isWaiting).length}</span></button>)}
+      </div>
+      {message && <div role="status" className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"><p>{message}</p><button type="button" aria-label="Close message" onClick={() => setMessage('')} className="h-8 w-8 shrink-0 rounded-lg text-lg leading-none hover:bg-emerald-100">×</button></div>}
         {adding && direction === 'given' && <ChequeSeriesForm suppliers={suppliers} bankNames={[...new Set(cheques.map((cheque) => cheque.bank).filter(Boolean))]} onSave={async (series) => {
           const saved = await onCreateSeries?.(series)
           if (saved) { setAdding(false); setMessage(`${saved.count} cheques saved. ${money(saved.amount)} taken off the supplier balance.`) }
           return saved
         }} />}
-        {activeTab === 'supplier' && <SeriesList cheques={cheques} money={money} onDelete={onDeleteSeries} />}
         {adding && direction === 'received' && (
           <form onSubmit={submitCheque} className="mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-white border border-[#e7e5e4]">
             <label className="text-xs font-semibold text-[#1c1917]">Account
@@ -186,101 +170,51 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
           </form>
         )}
 
-      <div className="space-y-8">
-        {groups.map(([title, direction]) => {
-          const rows = cheques.filter((cheque) => cheque.direction === direction && (statusFilter === 'all' || cheque.status === statusFilter))
-          return (
-            <section key={direction}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-[#1c1917] text-lg sm:text-xl font-bold flex items-center gap-2">
-                <span>{title}</span>
-                <span className="text-xs sm:text-sm font-normal text-[#78716c]">
-                  · {money(rows.reduce((sum, row) => sum + row.amount, 0))}
-                </span>
-              </h2><label className="text-sm font-semibold">Status <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="ml-2 rounded-lg border px-3 py-2"><option value="all">All</option>{['Pending','Cleared','Paid by other method','Returned','Bounced','Cancelled','Rescheduled','Deposited / Presented','Under Clearing'].map((status) => <option key={status}>{status}</option>)}</select></label></div>
-
-              <div className="w-full overflow-x-auto rounded-2xl border border-[#e7e5e4] bg-white shadow-panel">
-                <table className="w-full text-left text-xs sm:text-sm min-w-[650px]">
-                  <thead className="bg-[#fafaf9] border-b border-[#e7e5e4] text-[#78716c] uppercase text-[11px] font-bold tracking-wider">
-                    <tr>
-                      <th className="px-4 sm:px-6 py-3.5">Cheque / bank</th>
-                      <th className="px-4 sm:px-6 py-3.5">Party</th>
-                      <th className="px-4 sm:px-6 py-3.5">Amount</th>
-                      <th className="px-4 sm:px-6 py-3.5">Issued / expected</th>
-                      <th className="px-4 sm:px-6 py-3.5">Status</th>
-                      <th className="px-4 sm:px-6 py-3.5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody data-keyboard-list className="divide-y divide-[#f5f5f4]">
-                    {rows.length ? (
-                      rows.map((cheque) => (
-                        <tr key={cheque.id} data-keyboard-row tabIndex={0} className="hover:bg-[#fafaf9]">
-                          <td className="px-4 sm:px-6 py-4">
-                            <strong className="block text-[#1c1917]">{cheque.number || '—'}</strong>
-                            <small className="text-[#78716c]">{cheque.bank}</small>
-                          </td>
-                          <td className="px-4 sm:px-6 py-4 font-medium">{cheque.party || '—'}</td>
-                          <td className="px-4 sm:px-6 py-4 font-semibold text-[#1c1917]">{money(cheque.amount)}</td>
-                          <td className="px-4 sm:px-6 py-4 text-[#78716c]">{formatDmyDate(cheque.issued)}<small className="block">Expected: {formatDmyDate(cheque.expectedClearanceDate) || '—'}</small></td>
-                          <td className="px-4 sm:px-6 py-4">
-                            <span
-                              className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
-                                ['Cleared', 'Paid by other method'].includes(cheque.status)
-                                  ? 'bg-[#ffedd5] text-[#9a3412]'
-                                  : ['Returned', 'Bounced'].includes(cheque.status)
-                                  ? 'bg-red-50 text-red-700'
-                                  : 'bg-amber-50 text-amber-800'
-                              }`}
-                            >
-                              {cheque.status}
-                            </span>
-                          </td>
-                          <td className="px-4 sm:px-6 py-4 text-right">
-                            <button type="button" onClick={() => setEditingCheque(cheque)} className="mr-2 rounded border px-2.5 py-1 text-xs font-semibold">Edit</button>
-                            {cheque.status === 'Pending' && <button type="button" onClick={() => { if (window.confirm(`Delete cheque ${cheque.number || ''}?`)) onDelete?.(cheque.id) }} className="mr-2 rounded border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700">Delete</button>}
-                            {['Pending', 'Deposited / Presented', 'Under Clearing', 'Rescheduled'].includes(cheque.status) ? (
-                              <div className="flex items-center justify-end gap-2">
-                                <button
-                                  type="button"
-                                  className="px-2.5 py-1 rounded-lg bg-[#ea580c] hover:bg-[#c2410c] text-white text-xs font-semibold cursor-pointer"
-                                  onClick={() => onStatusChange(cheque.id, 'Cleared')}
-                                >
-                                  Mark cleared
-                                </button>
-                                <button
-                                  type="button"
-                                  className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold cursor-pointer"
-                                  onClick={() => onStatusChange(cheque.id, 'Returned')}
-                                >
-                                  Mark returned
-                                </button>
-                                <button type="button" className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 text-xs font-semibold cursor-pointer" onClick={() => onStatusChange(cheque.id, 'Bounced')}>Mark bounced</button>
-                                <button type="button" className="px-2.5 py-1 rounded-lg border border-[#e7e5e4] text-[#57534e] text-xs font-semibold" onClick={() => onStatusChange(cheque.id, 'Cancelled')}>Cancel</button>
-                              </div>
-                            ) : cheque.status === 'Cleared' ? (
-                              <div className="flex items-center justify-end gap-2">
-                                <button type="button" className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold cursor-pointer" onClick={() => onStatusChange(cheque.id, 'Returned')}>Mark returned</button>
-                                <button type="button" className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 text-xs font-semibold cursor-pointer" onClick={() => onStatusChange(cheque.id, 'Bounced')}>Mark bounced</button>
-                              </div>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="6" className="px-4 sm:px-6 py-8 text-center text-[#78716c]">
-                          Nothing here yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )
-        })}
-      </div>
+      {activeTab === 'overview' ? <>
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile label="We have to pay" {...chequeTotals(given, today).waiting} onClick={() => openTab('supplier')} />
+          <StatTile label="We will receive" {...chequeTotals(received, today).waiting} onClick={() => openTab('customer')} />
+          <StatTile label="Late" tone="late" {...totals.late} />
+          <StatTile label="Next 7 days" {...totals.week} />
+        </div>
+        <section className="mb-8 grid items-start gap-5 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" aria-label="Cheque overview">
+          <div className="rounded-2xl border border-[#e7e5e4] bg-white p-4">
+            <div className="mb-3 flex items-center justify-between"><button type="button" aria-label="Previous month" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))} className="h-10 w-10 rounded-lg border border-[#e7e5e4]">‹</button><strong data-no-translate>{calendarMonth.toLocaleDateString('en', { month: 'long', year: 'numeric' })}</strong><button type="button" aria-label="Next month" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))} className="h-10 w-10 rounded-lg border border-[#e7e5e4]">›</button></div>
+            <div data-no-translate className="grid grid-cols-7 gap-1 text-center text-xs">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-1 font-semibold text-[#78716c]">{day}</div>)}
+              {monthCells.map((day) => {
+                const key = localDateString(day)
+                const rows = dateCheques.get(key) || []
+                const out = rows.filter((row) => row.direction === 'given').length
+                const chosen = calendarDate === key
+                return <button key={key} type="button" aria-pressed={chosen} aria-label={`${formatDmyDate(key)}, ${rows.length} cheques`} onClick={() => setCalendarDate(key)} className={`flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-sm ${chosen ? 'bg-[#1c1917] font-bold text-white' : day.getMonth() !== calendarMonth.getMonth() ? 'text-[#a8a29e]' : key === today ? 'border border-[#ea580c] font-bold text-[#ea580c]' : rows.length ? 'bg-[#fafaf9] font-bold text-[#1c1917]' : 'text-[#1c1917] hover:bg-[#fafaf9]'}`}>
+                  <span>{day.getDate()}</span>
+                  {rows.length > 0 && <span className="flex gap-0.5 text-[10px] font-bold leading-none text-white">{out > 0 && <span className="rounded bg-[#ea580c] px-1 py-0.5">{out}</span>}{rows.length > out && <span className="rounded bg-emerald-700 px-1 py-0.5">{rows.length - out}</span>}</span>}
+                </button>
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#57534e]"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-[#ea580c]" /><span>We pay</span></span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-emerald-700" /><span>We receive</span></span></div>
+          </div>
+          <div className="min-w-0">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold text-[#1c1917]"><span>Cheques on</span> <span data-no-translate>{formatDmyDate(calendarDate)}</span></h2></div>
+            {selectedDayCheques.length ? <ChequeSections cheques={selectedDayCheques} today={today} partyOf={partyOf} actions={actions} showSide titles={false} /> : <p className="rounded-2xl border border-dashed border-[#d6d3d1] p-6 text-center text-sm text-[#78716c]">No cheques expected on this date.</p>}
+          </div>
+        </section>
+        {lateCheques.length > 0 && <ChequeSections cheques={lateCheques} today={today} partyOf={partyOf} actions={actions} showSide />}
+      </> : <>
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="col-span-2 grid lg:col-span-1"><StatTile label="Still to be cashed" {...totals.waiting} /></div>
+          <StatTile label="Next 7 days" {...totals.week} />
+          <StatTile label="Late" tone="late" {...totals.late} />
+        </div>
+        {activeTab === 'supplier' && <SeriesList cheques={given} selected={seriesId} onSelect={(id) => { setSeriesId(id); setFilter(id ? 'all' : 'waiting') }} onDelete={async (id) => { const saved = await onDeleteSeries?.(id); if (saved) { setSeriesId(''); setFilter('waiting') } }} />}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div role="group" aria-label="Show cheques" className="flex max-w-full flex-wrap gap-2">
+            {chequeFilters.map(([key, label, test]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`h-10 rounded-full border px-3.5 text-xs font-semibold ${filter === key ? 'border-[#1c1917] bg-[#1c1917] text-white' : 'border-[#e7e5e4] bg-white text-[#57534e] hover:border-[#a8a29e]'}`}>{label}<span className="ml-1.5 opacity-70">{found.filter(test).length}</span></button>)}
+          </div>
+          <input type="search" aria-label="Search cheques" placeholder="Search name or number" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 w-full rounded-xl border border-[#e7e5e4] bg-white px-3 text-sm sm:ml-auto sm:w-80" />
+        </div>
+        {shown.length ? <ChequeSections cheques={shown} today={today} partyOf={partyOf} actions={actions} /> : <p className="rounded-2xl border border-dashed border-[#d6d3d1] p-8 text-center text-sm text-[#78716c]">No cheques here.</p>}
+      </>}
       {editingCheque && <EditChequeDialog cheque={editingCheque} onClose={() => setEditingCheque(null)} onSave={async (details) => { const saved = await onUpdateDetails?.(editingCheque.id, details); if (saved) setEditingCheque(null); return saved }} />}
       {settlementDraft && <div className="fixed inset-0 z-[1000] grid place-items-center bg-black/40 p-4"><form role="dialog" aria-modal="true" aria-labelledby="settle-cheque-title" onSubmit={settleOutsideCheque} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl">
         <div><h2 id="settle-cheque-title" className="text-xl font-bold text-[#1c1917]">Record payment outside cheque</h2><p className="mt-1 text-sm text-[#78716c]">{settlementDraft.cheque.party || (settlementDraft.cheque.direction === 'given' ? 'Supplier' : 'Customer')} · {settlementDraft.cheque.number || 'Cheque'} · Original amount {money(settlementDraft.cheque.amount)}. Already paid {money(settlementDraft.cheque.paidOutsideChequeAmount)}; remaining {money(Math.max(0, Number(settlementDraft.cheque.amount || 0) - Number(settlementDraft.cheque.paidOutsideChequeAmount || 0)))}.</p></div>
@@ -318,18 +252,22 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
   )
 }
 
-function SeriesList({ cheques, money, onDelete }) {
-  const series = chequeSeriesSummaries(cheques)
+// Pressing a card shows only its cheques in the list below; pressing it again shows them all.
+function SeriesList({ cheques, selected, onSelect, onDelete }) {
+  const series = chequeSeriesSummaries(cheques).filter((entry) => entry.waiting || entry.id === selected)
   if (!series.length) return null
-  return <section className="mb-8" aria-labelledby="cheque-series-title">
-    <h2 id="cheque-series-title" className="mb-3 text-lg font-bold text-[#1c1917]">Cheques given together</h2>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{series.map((entry) => <article key={entry.id} className="rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2"><strong data-no-translate>{entry.party}</strong><strong data-no-translate>{entry.numbers}</strong></div>
-      <p className="mt-1 text-xs text-[#57534e]" data-no-translate>{entry.bank}</p>
-      <p className="mt-3">{`${entry.cleared} of ${entry.count} cleared`}</p>
-      <p>{`Still to be cashed: ${money(entry.waitingAmount)}`}</p>
-      {entry.nextDate && <p>Next cash date: <strong>{formatDmyDate(entry.nextDate)}</strong></p>}
-      {entry.canDelete && <button type="button" onClick={() => { if (window.confirm(`Delete all ${entry.count} cheques? Their amount goes back on the supplier balance.`)) onDelete?.(entry.id) }} className="mt-3 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700">Delete all</button>}
+  return <section className="mb-6" aria-labelledby="cheque-series-title">
+    <h2 id="cheque-series-title" className="mb-2 px-1 text-sm font-bold text-[#1c1917]">Cheques given together</h2>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{series.map((entry) => <article key={entry.id} className={`flex flex-col rounded-2xl border bg-white ${selected === entry.id ? 'border-[#ea580c] ring-2 ring-[#ea580c]/20' : 'border-[#e7e5e4]'}`}>
+      <button type="button" aria-pressed={selected === entry.id} onClick={() => onSelect(selected === entry.id ? '' : entry.id)} className="w-full flex-1 rounded-2xl p-4 text-left">
+        <span className="flex items-start justify-between gap-3">
+          <span data-no-translate className="min-w-0"><strong className="block truncate text-[15px] text-[#1c1917]">{entry.party}</strong><span className="block text-xs text-[#78716c]">{`# ${entry.numbers} \u00b7 ${String(entry.bank || '').toUpperCase()}`}</span></span>
+          <strong data-no-translate className="shrink-0 text-base tabular-nums text-[#1c1917]">{money(entry.waitingAmount)}</strong>
+        </span>
+        <span className="mt-3 flex gap-1" aria-hidden="true">{Array.from({ length: entry.count }, (_, index) => <i key={index} className={`h-2 flex-1 rounded-full ${index < entry.cleared ? 'bg-emerald-600' : 'bg-[#e7e5e4]'}`} />)}</span>
+        <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-[#57534e]"><span>{`${entry.cleared} of ${entry.count} cleared`}</span>{entry.nextDate && <span><span>Next</span> <strong data-no-translate>{formatDmyDate(entry.nextDate)}</strong></span>}</span>
+      </button>
+      {selected === entry.id && entry.canDelete && <div className="border-t border-[#f5f5f4] px-4 py-2.5"><button type="button" onClick={() => { if (window.confirm(`Delete all ${entry.count} cheques? Their amount goes back on the supplier balance.`)) onDelete(entry.id) }} className="text-xs font-semibold text-red-700 hover:underline">Delete all</button></div>}
     </article>)}</div>
   </section>
 }
