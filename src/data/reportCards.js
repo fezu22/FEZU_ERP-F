@@ -9,12 +9,14 @@ export function reportCards(database, today, monthStart) {
   const month = periodFigures(database, monthStart, today)
   const standing = standingBalances(database)
   const split = (figures) => `Cash ${money(figures.cash)} · Bank ${money(figures.bank)}`
+  const cashSources = (cash) => `From sales ${money(cash.sales)} · Recovery ${money(cash.recovery)}${cash.refunded ? ` · Refunded ${money(cash.refunded)}` : ''}`
   return [
     {
-      key: 'expected-cash', label: 'Expected cash today', labelUr: '\u0622\u062c \u06a9\u06cc \u0645\u062a\u0648\u0642\u0639 \u0646\u0642\u062f\u06cc', tone: 'green', dayOnly: true,
-      day: money(day.expectedCash.total),
-      dayNote: `From sales ${money(day.expectedCash.sales)} · Recovery ${money(day.expectedCash.recovery)}${day.expectedCash.refunded ? ` · Refunded ${money(day.expectedCash.refunded)}` : ''}`,
-      hint: 'Cash from today\u2019s bills and khata recovery, less cash refunds. Bank, cheques and shop expenses are not counted here.',
+      key: 'expected-cash', label: 'Expected cash', labelUr: '\u0645\u062a\u0648\u0642\u0639 \u0646\u0642\u062f\u06cc', tone: 'green',
+      day: money(day.expectedCash.total), month: money(month.expectedCash.total),
+      dayNote: cashSources(day.expectedCash),
+      monthNote: cashSources(month.expectedCash),
+      hint: 'Cash from bills and khata recovery, less cash refunds. Bank, cheques and shop expenses are not counted here.',
     },
     {
       key: 'suits', label: 'Suits sold', labelUr: '\u0633\u0648\u0679 \u0641\u0631\u0648\u062e\u062a', tone: 'green',

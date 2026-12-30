@@ -30,7 +30,6 @@ test('every card is labelled and carries its figures as money', () => {
     }
     if (entry.key === 'suits') continue
     assert.ok(entry.day.startsWith('Rs. '), `${entry.key} shows today as money`)
-    if (entry.dayOnly) continue
     assert.ok(entry.month.startsWith('Rs. '), `${entry.key} shows the month as money`)
   }
 })
@@ -150,7 +149,7 @@ test('goods coming back do not make the sales of the day smaller', () => {
   assert.equal(find('profit').day, 'Rs. 1,300', 'a return still takes its money off the profit')
 })
 
-test('expected cash is what bills and recovery brought in today, in cash only', () => {
+test('expected cash is what bills and recovery brought in, in cash only, for the day and the month', () => {
   const cash = (id, amount, extra) => ({ id, type: 'customer-payment', method: 'cash', amount, date: '2026-12-07', ...extra })
   const payments = [
     cash('a', 6000, { referenceId: 's1' }), cash('b', 2500), cash('c', 900, { method: 'bank' }),
@@ -159,4 +158,6 @@ test('expected cash is what bills and recovery brought in today, in cash only', 
   const expected = reportCards({ ...shop, payments }, '2026-12-07', '2026-12-01').find((entry) => entry.key === 'expected-cash')
   assert.equal(expected.day, 'Rs. 8,100')
   assert.equal(expected.dayNote, 'From sales Rs. 6,000 · Recovery Rs. 2,500 · Refunded Rs. 400')
+  assert.equal(expected.month, 'Rs. 16,100')
+  assert.equal(expected.monthNote, 'From sales Rs. 6,000 · Recovery Rs. 10,500 · Refunded Rs. 400')
 })

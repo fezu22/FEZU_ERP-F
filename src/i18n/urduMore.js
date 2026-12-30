@@ -923,7 +923,7 @@ export const moreUrduMessages = {
   'Goods sold only. Returns are not taken off here, they are in the Customer returns card.': 'صرف بکا ہوا مال۔ واپسی اس میں سے کم نہیں کی گئی، وہ گاہک واپسی کے خانے میں ہے۔',
   'From sales # · Recovery #': 'فروخت سے # · وصولی #',
   'From sales # · Recovery # · Refunded #': 'فروخت سے # · وصولی # · واپس دیے #',
-  'Cash from today’s bills and khata recovery, less cash refunds. Bank, cheques and shop expenses are not counted here.': 'آج کے بلوں اور کھاتے کی وصولی کا نقد، نقد واپسی نکال کر۔ بینک، چیک اور دکان کے خرچے اس میں شامل نہیں۔',
+  'Cash from bills and khata recovery, less cash refunds. Bank, cheques and shop expenses are not counted here.': 'بلوں اور کھاتے کی وصولی کا نقد، نقد واپسی نکال کر۔ بینک، چیک اور دکان کے خرچے اس میں شامل نہیں۔',
   'Goods cost #': 'مال کی لاگت #',
   'Sales less returns and what the goods cost. Shop expenses are not taken off here.': 'فروخت میں سے واپسی اور مال کی لاگت کم کر کے۔ دکان کے خرچے اس میں کم نہیں۔',
   'Left after expenses #': 'خرچوں کے بعد بچا #',
