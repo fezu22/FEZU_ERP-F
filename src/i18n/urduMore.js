@@ -929,7 +929,7 @@ export const moreUrduMessages = {
   'Paid to suppliers': 'سپلائر کو ادا',
   'Credit given': 'ادھار دیا',
   'Bills # · Returns #': 'بل # · واپسی #',
-  'Unpaid bills plus returns settled as khata credit. Both add to what the customer owes.': 'بلوں کا باقی ادھار۔ واپسی بھی اسی میں شامل ہے۔',
+  'The unpaid part of the bills. Returns are not added here.': 'بلوں کا باقی ادھار۔ واپسی اس میں شامل نہیں۔',
   'Cheques from customers': 'گاہکوں کے چیک',
   '# still to clear': '# ابھی کلیئر ہونے ہیں',
   'A cheque is not counted as money received until it clears.': 'چیک کلیئر ہونے تک وصولی شمار نہیں ہوتا۔',

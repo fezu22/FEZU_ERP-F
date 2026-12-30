@@ -93,12 +93,9 @@ export function periodFigures(database = {}, from = '', to = '') {
     costOfGoods: totals.costOfGoods,
     expenses: totals.expenses,
     netResult: totals.estimatedNetResult,
-    // What went on the khata: the unpaid part of a bill, plus any return settled as khata
-    // credit rather than cash. Both add to what the customer owes.
-    creditFromBills: sales.reduce((sum, sale) => sum + amount(sale.due), 0),
-    creditFromReturns: returnsOnKhata,
-    creditGiven: sales.reduce((sum, sale) => sum + amount(sale.due), 0)
-      + returnsOnKhata,
+    // What went on the khata: the unpaid part of the bills. A return lowers what the customer
+    // owes, so it is never added here; it has its own figure below.
+    creditGiven: sales.reduce((sum, sale) => sum + amount(sale.due), 0),
     creditBills: sales.filter((sale) => amount(sale.due) > 0).length,
     // Money in from customers, with refunds taken back off it, because a refund is money
     // that left the drawer again.

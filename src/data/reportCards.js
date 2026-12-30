@@ -52,9 +52,9 @@ export function reportCards(database, today, monthStart) {
     {
       key: 'credit', label: 'Credit given', labelUr: '\u0627\u062f\u06be\u0627\u0631 \u062f\u06cc\u0627', tone: 'amber',
       day: money(day.creditGiven), month: money(month.creditGiven),
-      dayNote: `Bills ${money(day.creditFromBills)} · Returns ${money(day.creditFromReturns)}`,
-      monthNote: `Bills ${money(month.creditFromBills)} · Returns ${money(month.creditFromReturns)}`,
-      hint: 'Unpaid bills plus returns settled as khata credit. Both add to what the customer owes.',
+      dayNote: `On ${day.creditBills} ${day.creditBills === 1 ? 'bill' : 'bills'}`,
+      monthNote: `On ${month.creditBills} ${month.creditBills === 1 ? 'bill' : 'bills'}`,
+      hint: 'The unpaid part of the bills. Returns are not added here.',
     },
     {
       key: 'cheques-in', label: 'Cheques from customers', labelUr: '\u06af\u0627\u06c1\u06a9\u0648\u06ba \u06a9\u06d2 \u0686\u06cc\u06a9', tone: 'blue',
