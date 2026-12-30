@@ -13,21 +13,22 @@ export function reportCards(database, today, monthStart) {
     {
       key: 'suits', label: 'Suits sold', labelUr: '\u0633\u0648\u0679 \u0641\u0631\u0648\u062e\u062a', tone: 'green',
       day: `${day.totalSuits.toLocaleString()} suits`, month: `${month.totalSuits.toLocaleString()} suits`,
-      dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'} · ${money(day.netSales)}${day.returnedSuits ? ` · ${day.returnedSuits.toLocaleString()} returned` : ''}`,
-      monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'} · ${money(month.netSales)}${month.returnedSuits ? ` · ${month.returnedSuits.toLocaleString()} returned` : ''}`,
+      dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'} · ${money(day.salesBeforeReturns)}${day.returnedSuits ? ` · ${day.returnedSuits.toLocaleString()} returned` : ''}`,
+      monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'} · ${money(month.salesBeforeReturns)}${month.returnedSuits ? ` · ${month.returnedSuits.toLocaleString()} returned` : ''}`,
     },
     {
       key: 'sales', label: 'Sales', labelUr: '\u0641\u0631\u0648\u062e\u062a', tone: 'green',
-      day: money(day.netSales), month: money(month.netSales),
+      day: money(day.salesBeforeReturns), month: money(month.salesBeforeReturns),
       dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'}`,
       monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'}`,
+      hint: 'Goods sold only. Returns are not taken off here, they are in the Customer returns card.',
     },
     {
       key: 'profit', label: 'Profit', labelUr: '\u0645\u0646\u0627\u0641\u0639', tone: 'green',
       day: money(day.grossProfit), month: money(month.grossProfit),
       dayNote: `Goods cost ${money(day.costOfGoods)}`,
       monthNote: `Goods cost ${money(month.costOfGoods)}`,
-      hint: 'Sales less what the goods cost. Shop expenses are not taken off here.',
+      hint: 'Sales less returns and what the goods cost. Shop expenses are not taken off here.',
     },
     {
       key: 'expenses', label: 'Shop expenses', labelUr: '\u062f\u06a9\u0627\u0646 \u06a9\u06d2 \u0627\u062e\u0631\u0627\u062c\u0627\u062a', tone: 'amber',

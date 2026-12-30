@@ -81,7 +81,11 @@ export function periodFigures(database = {}, from = '', to = '') {
   const returnsOnKhata = returns.filter((entry) => entry.refundType !== 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0) - billCashRefunds
 
   return {
-    billCount: sales.length,
+    // A bill that only took goods back sold nothing, so it is not counted as a sale.
+    billCount: sales.filter((sale) => !(amount(sale.refund) > 0 && !amount(sale.subtotal))).length,
+    // What was billed, with returns left out of it: goods coming back, often from an older bill,
+    // must not make the day's selling look smaller. They have their own figure below.
+    salesBeforeReturns: normalized.sales.reduce((sum, sale) => sum + amount(sale.total), 0),
     totalSuits: sales.reduce((sum, sale) => sum + (sale.items || []).filter((item) => !item.isReturn).reduce((s, item) => s + Number(item.quantity || 0), 0), 0),
     returnedSuits: returns.reduce((sum, entry) => sum + amount(entry.quantity), 0),
     netSales: totals.netSales,

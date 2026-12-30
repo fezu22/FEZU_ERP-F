@@ -132,3 +132,18 @@ test('a supplier paid ahead of the goods is called out rather than hidden', () =
   assert.equal(payable.value, 'Rs. 850,000', 'the advance does not quietly reduce what is owed')
   assert.match(payable.note, /Rs\. 25,000 paid in advance/)
 })
+
+test('goods coming back do not make the sales of the day smaller', () => {
+  const back = (id, amount, extra) => ({ id, date: '2026-12-07', amount, quantity: 1, ...extra })
+  const withReturns = reportCards({
+    ...shop,
+    sales: [...shop.sales, { id: 's4', date: '2026-12-07', subtotal: 0, returnTotal: 700, total: -700, refund: 700, refundType: 'cash', due: 0, items: [{ isReturn: true, quantity: 1 }] }],
+    returns: [back('r1', 700, { adjustmentSaleId: 's4', refundType: 'sale-adjustment' }), back('r2', 2000, { refundType: 'khata' })],
+  }, '2026-12-07', '2026-12-01')
+  const find = (key) => withReturns.find((entry) => entry.key === key)
+  assert.deepEqual([find('sales').day, find('sales').month, find('sales').dayNote], ['Rs. 10,000', 'Rs. 15,000', '1 bill'])
+  assert.equal(find('suits').dayNote, '1 bill · Rs. 10,000 · 2 returned')
+  assert.equal(find('returns').day, 'Rs. 2,700')
+  assert.equal(find('returns').dayNote, 'Rs. 700 refunded in cash · Rs. 2,000 off the khata')
+  assert.equal(find('profit').day, 'Rs. 1,300', 'a return still takes its money off the profit')
+})
