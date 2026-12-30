@@ -13,7 +13,7 @@ Shop software for Fazal Clothes (wholesale suits). The shop uses it every day wi
 
 ## Work and go live
 1. `npm install`, then `VITE_API_URL=http://localhost:8787/api npm run dev` with the server running locally.
-2. `npm test` and `npx vite build`. 14 tests failed before the December 2026 work and still do; add no new failures.
+2. `npm test` and `npx vite build`. 11 tests failed before the December 2026 work and still do; add no new failures.
 3. Push to `main`: Cloudflare Pages builds and publishes it by itself. If the change needs a server change, put the server live first.
 
 ## Main files

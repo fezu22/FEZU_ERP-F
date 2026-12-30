@@ -11,6 +11,12 @@ export function reportCards(database, today, monthStart) {
   const split = (figures) => `Cash ${money(figures.cash)} · Bank ${money(figures.bank)}`
   return [
     {
+      key: 'expected-cash', label: 'Expected cash today', labelUr: '\u0622\u062c \u06a9\u06cc \u0645\u062a\u0648\u0642\u0639 \u0646\u0642\u062f\u06cc', tone: 'green', dayOnly: true,
+      day: money(day.expectedCash.total),
+      dayNote: `From sales ${money(day.expectedCash.sales)} · Recovery ${money(day.expectedCash.recovery)}${day.expectedCash.refunded ? ` · Refunded ${money(day.expectedCash.refunded)}` : ''}`,
+      hint: 'Cash from today\u2019s bills and khata recovery, less cash refunds. Bank, cheques and shop expenses are not counted here.',
+    },
+    {
       key: 'suits', label: 'Suits sold', labelUr: '\u0633\u0648\u0679 \u0641\u0631\u0648\u062e\u062a', tone: 'green',
       day: `${day.totalSuits.toLocaleString()} suits`, month: `${month.totalSuits.toLocaleString()} suits`,
       dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'} · ${money(day.salesBeforeReturns)}${day.returnedSuits ? ` · ${day.returnedSuits.toLocaleString()} returned` : ''}`,
@@ -22,13 +28,6 @@ export function reportCards(database, today, monthStart) {
       dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'}`,
       monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'}`,
       hint: 'Goods sold only. Returns are not taken off here, they are in the Customer returns card.',
-    },
-    {
-      key: 'profit', label: 'Profit', labelUr: '\u0645\u0646\u0627\u0641\u0639', tone: 'green',
-      day: money(day.grossProfit), month: money(month.grossProfit),
-      dayNote: `Goods cost ${money(day.costOfGoods)}`,
-      monthNote: `Goods cost ${money(month.costOfGoods)}`,
-      hint: 'Sales less returns and what the goods cost. Shop expenses are not taken off here.',
     },
     {
       key: 'expenses', label: 'Shop expenses', labelUr: '\u062f\u06a9\u0627\u0646 \u06a9\u06d2 \u0627\u062e\u0631\u0627\u062c\u0627\u062a', tone: 'amber',
@@ -87,6 +86,14 @@ export function reportCards(database, today, monthStart) {
       day: money(day.discounts), month: money(month.discounts),
       dayNote: `On ${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'}`,
       monthNote: `On ${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'}`,
+    },
+    // Profit is read last in both sections.
+    {
+      key: 'profit', label: 'Profit', labelUr: '\u0645\u0646\u0627\u0641\u0639', tone: 'green',
+      day: money(day.grossProfit), month: money(month.grossProfit),
+      dayNote: `Goods cost ${money(day.costOfGoods)}`,
+      monthNote: `Goods cost ${money(month.costOfGoods)}`,
+      hint: 'Sales less returns and what the goods cost. Shop expenses are not taken off here.',
     },
     // The last two are not a period at all. A balance is whatever it is right now, so these
     // carry one figure instead of today and the month.

@@ -42,7 +42,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
         {cards.filter((card) => card.standing).map((card) => <Card key={card.key} card={card} value={card.value} note={card.note} />)}
       </Section>
       <Section id="month" title="This month" titleUr={'\u0627\u0633 \u0645\u06c1\u06cc\u0646\u06d2'} dates={`${monthStart} \u2013 ${today}`}>
-        {periodCards.map((card) => <Card key={card.key} card={card} value={card.month} note={card.monthNote} />)}
+        {periodCards.filter((card) => !card.dayOnly).map((card) => <Card key={card.key} card={card} value={card.month} note={card.monthNote} />)}
       </Section>
     </>
   )

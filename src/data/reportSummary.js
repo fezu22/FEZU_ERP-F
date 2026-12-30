@@ -74,6 +74,9 @@ export function periodFigures(database = {}, from = '', to = '') {
 
   const received = moneyByMethod(payments, 'customer-payment')
   const refunded = moneyByMethod(payments, 'customer-refund')
+  // Cash taken on a bill carries that bill's id. Any other customer cash is recovery of old khata.
+  const saleIds = new Set((database.sales || []).map((sale) => sale.id))
+  const cashFromSales = moneyByMethod(payments.filter((entry) => saleIds.has(entry.referenceId)), 'customer-payment').cash
   const paidOut = moneyByMethod(payments, 'supplier-payment')
   // The part of a bill's returns that was handed back in cash.
   const billCashRefunds = sales.filter((sale) => sale.refundType === 'cash').reduce((sum, sale) => sum + amount(sale.refund), 0)
@@ -105,6 +108,13 @@ export function periodFigures(database = {}, from = '', to = '') {
       total: received.total - refunded.total,
     },
     customerRefunds: refunded.total,
+    // The cash that should have come in: from bills and recovery, less what was handed back.
+    expectedCash: {
+      sales: cashFromSales,
+      recovery: received.cash - cashFromSales,
+      refunded: refunded.cash,
+      total: received.cash - refunded.cash,
+    },
     supplierOut: paidOut,
     // Cheques are not money in hand yet, so they are reported on their own.
     chequesIn: chequesFor(cheques, 'received'),

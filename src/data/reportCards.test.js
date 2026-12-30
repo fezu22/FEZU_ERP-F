@@ -28,7 +28,9 @@ test('every card is labelled and carries its figures as money', () => {
       assert.ok(entry.value.startsWith('Rs. '), `${entry.key} shows one standing figure`)
       continue
     }
+    if (entry.key === 'suits') continue
     assert.ok(entry.day.startsWith('Rs. '), `${entry.key} shows today as money`)
+    if (entry.dayOnly) continue
     assert.ok(entry.month.startsWith('Rs. '), `${entry.key} shows the month as money`)
   }
 })
@@ -74,8 +76,8 @@ test('credit and cheques are marked as money that is not in hand', () => {
 
 test('a shop with nothing recorded still shows a full set of cards at zero', () => {
   const empty = reportCards({}, '2026-12-07', '2026-12-01')
-  assert.equal(empty.length, 13)
-  for (const entry of empty) assert.equal(entry.standing ? entry.value : entry.day, 'Rs. 0', entry.key)
+  assert.equal(empty.length, 15)
+  for (const entry of empty) assert.equal(entry.standing ? entry.value : entry.day, entry.key === 'suits' ? '0 suits' : 'Rs. 0', entry.key)
 })
 
 const fullShop = {
@@ -92,8 +94,8 @@ const fullCard = (key) => fullCards.find((entry) => entry.key === key)
 
 test('nothing the counter reads is left without a card', () => {
   assert.deepEqual(fullCards.map((entry) => entry.key), [
-    'sales', 'profit', 'expenses', 'received', 'paid', 'credit',
-    'cheques-in', 'cheques-out', 'stock-in', 'returns', 'discounts',
+    'expected-cash', 'suits', 'sales', 'expenses', 'received', 'paid', 'credit',
+    'cheques-in', 'cheques-out', 'stock-in', 'returns', 'discounts', 'profit',
     'receivable', 'payable',
   ])
 })
@@ -146,4 +148,15 @@ test('goods coming back do not make the sales of the day smaller', () => {
   assert.equal(find('returns').day, 'Rs. 2,700')
   assert.equal(find('returns').dayNote, 'Rs. 700 refunded in cash · Rs. 2,000 off the khata')
   assert.equal(find('profit').day, 'Rs. 1,300', 'a return still takes its money off the profit')
+})
+
+test('expected cash is what bills and recovery brought in today, in cash only', () => {
+  const cash = (id, amount, extra) => ({ id, type: 'customer-payment', method: 'cash', amount, date: '2026-12-07', ...extra })
+  const payments = [
+    cash('a', 6000, { referenceId: 's1' }), cash('b', 2500), cash('c', 900, { method: 'bank' }),
+    cash('d', 400, { type: 'customer-refund' }), cash('e', 8000, { date: '2026-12-06' }), cash('f', 700, { type: 'supplier-payment' }),
+  ]
+  const expected = reportCards({ ...shop, payments }, '2026-12-07', '2026-12-01').find((entry) => entry.key === 'expected-cash')
+  assert.equal(expected.day, 'Rs. 8,100')
+  assert.equal(expected.dayNote, 'From sales Rs. 6,000 · Recovery Rs. 2,500 · Refunded Rs. 400')
 })
