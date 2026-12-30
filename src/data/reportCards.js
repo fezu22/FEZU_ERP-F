@@ -2,8 +2,8 @@ import { periodFigures, standingBalances } from './reportSummary.js'
 
 const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 
-// Each card answers one question for today and for the month at once, because at the counter
-// the two are always read together: what happened today, and where the month stands.
+// Each card carries one figure for today and one for the month. The page shows them in two
+// separate sections: today at the top, the month at the bottom.
 export function reportCards(database, today, monthStart) {
   const day = periodFigures(database, today, today)
   const month = periodFigures(database, monthStart, today)
