@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import ChequeSeriesForm from '../../components/ChequeSeriesForm.jsx'
 import DateDmyInput from '../../components/DateDmyInput.jsx'
+import { chequeSeriesSummaries } from '../../data/chequeSeries.js'
 import { formatDmyDate } from '../../data/dateDmy.js'
 
-export default function ChequeRegister({ cheques = [], customers = [], suppliers = [], banks = [], onStatusChange, onCreate, onReplace, onSettleAndReplace, onUpdateDetails, onDelete }) {
+export default function ChequeRegister({ cheques = [], customers = [], suppliers = [], banks = [], onStatusChange, onCreate, onCreateSeries, onDeleteSeries, onReplace, onSettleAndReplace, onUpdateDetails, onDelete }) {
   const [adding, setAdding] = useState(false)
   const [direction, setDirection] = useState('received')
   const [partyId, setPartyId] = useState('')
@@ -161,14 +163,14 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
           {adding ? 'Close cheque form' : `Add ${activeTab === 'supplier' ? 'supplier' : 'customer'} cheque`}
         </button>}
         {message && <p className="mb-4 text-sm text-[#ea580c]" role="status">{message}</p>}
-        {adding && (
+        {adding && direction === 'given' && <ChequeSeriesForm suppliers={suppliers} bankNames={[...new Set(cheques.map((cheque) => cheque.bank).filter(Boolean))]} onSave={async (series) => {
+          const saved = await onCreateSeries?.(series)
+          if (saved) { setAdding(false); setMessage(`${saved.count} cheques saved. ${money(saved.amount)} taken off the supplier balance.`) }
+          return saved
+        }} />}
+        {activeTab === 'supplier' && <SeriesList cheques={cheques} money={money} onDelete={onDeleteSeries} />}
+        {adding && direction === 'received' && (
           <form onSubmit={submitCheque} className="mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-white border border-[#e7e5e4]">
-            <label className="text-xs font-semibold text-[#1c1917]">Direction
-              <select value={direction} onChange={(event) => { setDirection(event.target.value); setPartyId('') }} className="mt-1 w-full h-10 px-3 rounded-lg border border-[#e7e5e4]">
-                <option value="received">Incoming from customer</option>
-                <option value="given">Outgoing to supplier</option>
-              </select>
-            </label>
             <label className="text-xs font-semibold text-[#1c1917]">Account
               <select value={partyId} onChange={(event) => setPartyId(event.target.value)} required className="mt-1 w-full h-10 px-3 rounded-lg border border-[#e7e5e4]">
                 <option value="">Choose account</option>
@@ -314,6 +316,22 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
       </form></div>}
     </main>
   )
+}
+
+function SeriesList({ cheques, money, onDelete }) {
+  const series = chequeSeriesSummaries(cheques)
+  if (!series.length) return null
+  return <section className="mb-8" aria-labelledby="cheque-series-title">
+    <h2 id="cheque-series-title" className="mb-3 text-lg font-bold text-[#1c1917]">Cheques given together</h2>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{series.map((entry) => <article key={entry.id} className="rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2"><strong data-no-translate>{entry.party}</strong><strong data-no-translate>{entry.numbers}</strong></div>
+      <p className="mt-1 text-xs text-[#57534e]" data-no-translate>{entry.bank}</p>
+      <p className="mt-3">{`${entry.cleared} of ${entry.count} cleared`}</p>
+      <p>{`Still to be cashed: ${money(entry.waitingAmount)}`}</p>
+      {entry.nextDate && <p>Next cash date: <strong>{formatDmyDate(entry.nextDate)}</strong></p>}
+      {entry.canDelete && <button type="button" onClick={() => { if (window.confirm(`Delete all ${entry.count} cheques? Their amount goes back on the supplier balance.`)) onDelete?.(entry.id) }} className="mt-3 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700">Delete all</button>}
+    </article>)}</div>
+  </section>
 }
 
 function EditChequeDialog({ cheque, onClose, onSave }) {

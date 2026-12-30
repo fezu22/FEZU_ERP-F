@@ -27,6 +27,7 @@ Shop software for Fazal Clothes (wholesale suits). The shop uses it every day wi
 - No daily opening or closing. The Daily cash page (cash count, banks and wallets, withdrawals, financial history) was removed on purpose; its old rows stay in the database.
 - A typed customer name is saved as a customer with the bill. Credit needs a mobile number.
 - The receipt has no RATE column. Payment promises and quick suit stock entry were removed on purpose.
+- Supplier cheques are given as a series (first number, count, cash dates from a calendar). They come off the supplier balance when given, and go back on if they bounce, are cancelled or are deleted. Customer cheques still count only when they clear.
 - Show product names, not SKU codes.
 - Never test by saving on the live site. Use a local copy.
 - Never put passwords, tokens or keys in this repository.
